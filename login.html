@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Вход в систему</title>
+    <link rel="stylesheet" href="css/style.css">
+    <script src="js/data.js"></script>
+    <script src="js/app.js"></script>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🔐 Вход в систему</h1>
+            <p>Введите свои учетные данные</p>
+        </header>
+        
+        <main>
+            <div id="error-message" class="error-message" style="display: none;"></div>
+            
+            <form id="loginForm" class="auth-form">
+                <div class="form-group">
+                    <label for="username">👤 Имя пользователя или Email:</label>
+                    <input type="text" id="username" name="username" required placeholder="Введите username или email">
+                </div>
+                
+                <div class="form-group">
+                    <label for="password">🔑 Пароль:</label>
+                    <input type="password" id="password" name="password" required placeholder="Введите пароль">
+                </div>
+                
+                <button type="submit" class="btn">🚪 Войти</button>
+            </form>
+            
+            <p class="text-center" style="text-align: center; margin-top: 20px;">
+                Нет аккаунта? <a href="register.html">Зарегистрироваться</a>
+            </p>
+            <p class="text-center" style="text-align: center; margin-top: 10px; font-size: 0.85em; color: #666;">
+                Тестовые данные: teacher / 123456  или  student1 / 123456
+            </p>
+        </main>
+    </div>
+    
+    <script>
+        document.getElementById('loginForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            
+            const user = getUserByUsername(username);
+            const errorDiv = document.getElementById('error-message');
+            
+            if (user && user.password === password) {
+                saveCurrentUser(user);
+                if (user.role === 'teacher') {
+                    window.location.href = 'teacher/dashboard.html';
+                } else {
+                    window.location.href = 'student/dashboard.html';
+                }
+            } else {
+                errorDiv.style.display = 'block';
+                errorDiv.textContent = '❌ Неверное имя пользователя или пароль';
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Мои проекты</title>
+    <link rel="stylesheet" href="../css/style.css">
+    <script src="../js/data.js"></script>
+    <script src="../js/app.js"></script>
+    <style>
+        .projects-list {
+            display: grid;
+            gap: 20px;
+        }
+        .project-card {
+            background: white;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .project-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+        .project-header {
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        .project-title {
+            font-size: 1.3em;
+            font-weight: bold;
+            margin-bottom: 8px;
+        }
+        .project-meta {
+            display: flex;
+            gap: 20px;
+            font-size: 0.85em;
+            opacity: 0.9;
+            flex-wrap: wrap;
+        }
+        .project-body {
+            padding: 20px;
+        }
+        .project-description {
+            color: #666;
+            margin-bottom: 15px;
+            line-height: 1.5;
+        }
+        .project-progress {
+            margin: 15px 0;
+        }
+        .progress-stats {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 5px;
+            font-size: 0.9em;
+            color: #666;
+        }
+        .progress-container {
+            width: 100%;
+            height: 8px;
+            background-color: #e2e8f0;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            transition: width 0.3s ease;
+        }
+        .progress-text {
+            margin-top: 5px;
+            font-size: 0.85em;
+            color: #4a5568;
+            font-weight: 500;
+        }
+        .project-footer {
+            padding: 15px 20px;
+            background: #f8f9fa;
+            border-top: 1px solid #e9ecef;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .status-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.85em;
+            font-weight: 500;
+        }
+        .status-not-started {
+            background: #fefcbf;
+            color: #744210;
+        }
+        .status-in-progress {
+            background: #bee3f8;
+            color: #1a365d;
+        }
+        .status-completed {
+            background: #c6f6d5;
+            color: #22543d;
+        }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        .stat-card {
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            text-align: center;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .stat-value {
+            font-size: 2.5em;
+            font-weight: bold;
+            color: #667eea;
+        }
+        .stat-label {
+            color: #718096;
+            margin-top: 8px;
+            font-size: 0.9em;
+        }
+        .deadline-warning {
+            background: #fff3cd;
+            color: #856404;
+            padding: 8px 12px;
+            border-radius: 5px;
+            font-size: 0.85em;
+            margin-top: 10px;
+        }
+        .deadline-overdue {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            background: white;
+            border-radius: 12px;
+        }
+        .empty-state h3 {
+            color: #666;
+            margin-bottom: 10px;
+        }
+        .empty-state p {
+            color: #999;
+        }
+        .error-box {
+            background: #ffebee;
+            color: #c62828;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 10px 0;
+            border-left: 4px solid #c62828;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="navbar">
+            <div class="nav-links">
+                <a href="dashboard.html">📊 Главная</a>
+                <a href="my_projects.html" class="active">📚 Мои проекты</a>
+                <a href="group_project.html">👥 Общий проект</a>
+            </div>
+            <div class="user-info">
+                👨‍🎓 <span class="user-name"></span>
+                <a href="../logout.html" class="logout-btn">🚪 Выйти</a>
+            </div>
+        </div>
+        
+        <header>
+            <h1>📚 Мои проекты</h1>
+            <p>Здесь отображаются все ваши индивидуальные проекты</p>
+        </header>
+        
+        <main>
+            <div id="errorBox" class="error-box"></div>
+            <div id="projects-content"></div>
+        </main>
+    </div>
+    
+    <script>
+        // Проверка авторизации студента
+        if (requireStudent()) {
+            
+            function escapeHtml(text) {
+                if (!text) return '';
+                const div = document.createElement('div');
+                div.textContent = text;
+                return div.innerHTML;
+            }
+            
+            function showError(message) {
+                const errorBox = document.getElementById('errorBox');
+                errorBox.innerHTML = '❌ ' + escapeHtml(message);
+                errorBox.style.display = 'block';
+                setTimeout(() => {
+                    errorBox.style.display = 'none';
+                }, 3000);
+            }
+            
+            function getStatusBadge(status) {
+                switch(status) {
+                    case 'not_started':
+                        return '<span class="status-badge status-not-started">⭕ Не начат</span>';
+                    case 'in_progress':
+                        return '<span class="status-badge status-in-progress">🔄 В процессе</span>';
+                    case 'completed':
+                        return '<span class="status-badge status-completed">✅ Завершен</span>';
+                    default:
+                        return '<span class="status-badge status-not-started">⭕ Не начат</span>';
+                }
+            }
+            
+            function checkDeadline(deadline, status) {
+                if (!deadline || status === 'completed') return null;
+                
+                const deadlineDate = new Date(deadline);
+                const now = new Date();
+                const daysDiff = Math.ceil((deadlineDate - now) / (1000 * 60 * 60 * 24));
+                
+                if (daysDiff < 0) {
+                    return { class: 'deadline-overdue', text: '⚠️ Просрочен!' };
+                } else if (daysDiff <= 3) {
+                    return { class: 'deadline-warning', text: '⏰ Скоро дедлайн! Осталось ' + daysDiff + ' дн.' };
+                }
+                return null;
+            }
+            
+            function renderProjects() {
+                try {
+                    const user = loadCurrentUser();
+                    if (!user) {
+                        window.location.href = '../login.html';
+                        return;
+                    }
+                    
+                    const projects = getStudentProjects(user.id);
+                    const totalProjects = projects.length;
+                    const completedProjects = projects.filter(p => p.status === 'completed').length;
+                    const inProgressProjects = projects.filter(p => p.status === 'in_progress').length;
+                    const avgProgress = totalProjects > 0 ? Math.round(projects.reduce((sum, p) => sum + (p.progress || 0), 0) / totalProjects) : 0;
+                    
+                    // Статистика
+                    const statsHtml = `
+                        <div class="stats-grid">
+                            <div class="stat-card">
+                                <div class="stat-value">${totalProjects}</div>
+                                <div class="stat-label">Всего проектов</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-value">${inProgressProjects}</div>
+                                <div class="stat-label">В процессе</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-value">${completedProjects}</div>
+                                <div class="stat-label">Завершено</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-value">${avgProgress}%</div>
+                                <div class="stat-label">Средний прогресс</div>
+                            </div>
+                        </div>
+                    `;
+                    
+                    // Список проектов
+                    if (totalProjects === 0) {
+                        document.getElementById('projects-content').innerHTML = statsHtml + `
+                            <div class="empty-state">
+                                <h3>📭 У вас пока нет проектов</h3>
+                                <p>Преподаватель назначит вам проекты в ближайшее время</p>
+                                <a href="dashboard.html" class="btn" style="margin-top: 20px;">Вернуться на главную</a>
+                            </div>
+                        `;
+                        return;
+                    }
+                    
+                    const projectsHtml = `
+                        ${statsHtml}
+                        <div class="projects-list">
+                            ${projects.map(project => {
+                                const deadlineWarning = checkDeadline(project.deadline, project.status);
+                                return `
+                                    <div class="project-card">
+                                        <div class="project-header">
+                                            <div class="project-title">${escapeHtml(project.title)}</div>
+                                            <div class="project-meta">
+                                                <span>📅 Создан: ${new Date(project.created_at).toLocaleDateString()}</span>
+                                                ${project.deadline ? `<span>📅 Дедлайн: ${new Date(project.deadline).toLocaleDateString()}</span>` : ''}
+                                                <span>${getStatusBadge(project.status)}</span>
+                                            </div>
+                                        </div>
+                                        <div class="project-body">
+                                            <div class="project-description">
+                                                ${escapeHtml(project.description || 'Описание отсутствует')}
+                                            </div>
+                                            <div class="project-progress">
+                                                <div class="progress-stats">
+                                                    <span>Прогресс выполнения</span>
+                                                    <span>${project.progress || 0}%</span>
+                                                </div>
+                                                <div class="progress-container">
+                                                    <div class="progress-bar" style="width: ${project.progress || 0}%"></div>
+                                                </div>
+                                            </div>
+                                            ${deadlineWarning ? `
+                                                <div class="${deadlineWarning.class}" style="padding: 8px; border-radius: 5px; margin-top: 10px;">
+                                                    ${deadlineWarning.text}
+                                                </div>
+                                            ` : ''}
+                                        </div>
+                                        <div class="project-footer">
+                                            <div>
+                                                ${project.progress === 100 ? 
+                                                    '<span style="color: #28a745;">🎉 Проект выполнен!</span>' : 
+                                                    `<span style="color: #666;">Осталось выполнить ${100 - (project.progress || 0)}%</span>`}
+                                            </div>
+                                            <a href="project_detail.html?id=${project.id}" class="btn">
+                                                ${project.progress === 100 ? '👁️ Просмотреть' : '📝 Продолжить работу'}
+                                            </a>
+                                        </div>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    `;
+                    
+                    document.getElementById('projects-content').innerHTML = projectsHtml;
+                    
+                } catch(e) {
+                    console.error('Ошибка рендеринга проектов:', e);
+                    showError('Ошибка загрузки проектов: ' + e.message);
+                    document.getElementById('projects-content').innerHTML = '<div class="empty-state"><h3>❌ Ошибка загрузки</h3><p>Попробуйте обновить страницу</p></div>';
+                }
+            }
+            
+            // Инициализация
+            document.addEventListener('DOMContentLoaded', function() {
+                renderProjects();
+            });
+            
+        } else {
+            // Если не студент, показываем сообщение
+            document.body.innerHTML = '<div style="text-align: center; padding: 50px;"><h1>⛔ Доступ запрещен</h1><p>Только для студентов</p><a href="../index.html">Вернуться на главную</a></div>';
+        }
+    </script>
+</body>
+</html>

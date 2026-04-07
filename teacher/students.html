@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Управление студентами</title>
+    <link rel="stylesheet" href="../css/style.css">
+    <style>
+        .debug-info {
+            background: #f0f0f0;
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 5px;
+            font-size: 12px;
+            display: none;
+        }
+        .error-box {
+            background: #ffebee;
+            color: #c62828;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 10px 0;
+            border-left: 4px solid #c62828;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="navbar">
+            <div class="nav-links">
+                <a href="dashboard.html">📊 Главная</a>
+                <a href="students.html" class="active">👥 Студенты</a>
+                <a href="projects.html">📚 Проекты</a>
+                <a href="group_project.html">👥 Общий проект</a>
+            </div>
+            <div class="user-info">
+                👨‍🏫 <span class="user-name"></span>
+                <a href="../logout.html" class="logout-btn">🚪 Выйти</a>
+            </div>
+        </div>
+        
+        <header>
+            <h1>👥 Управление студентами</h1>
+            <a href="add_student.html" class="btn">➕ Добавить студента</a>
+        </header>
+        
+        <main>
+            <!-- Отладка -->
+            <div id="debugInfo" class="debug-info"></div>
+            <div id="errorBox" class="error-box" style="display: none;"></div>
+            
+            <div class="search-section">
+                <div class="search-form">
+                    <input type="text" id="searchInput" placeholder="🔍 Поиск по имени или email...">
+                    <button id="searchBtn" class="btn">Найти</button>
+                    <button id="resetBtn" class="btn btn-secondary">Сбросить</button>
+                </div>
+            </div>
+            
+            <div id="studentsList" class="table-responsive"></div>
+            <div id="statsInfo" style="margin-top: 20px; text-align: center;"></div>
+        </main>
+    </div>
+    
+    <script>
+        function escapeHtml(text) {
+            if (!text) return '';
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+        
+        function getStudentStatsLocal(studentId) {
+            try {
+                const projects = getStudentProjects(studentId);
+                const total = projects.length;
+                const completed = projects.filter(p => p.status === 'completed').length;
+                const avgProgress = total > 0 ? Math.round(projects.reduce((sum, p) => sum + (p.progress || 0), 0) / total) : 0;
+                return { total, completed, avgProgress };
+            } catch(e) {
+                return { total: 0, completed: 0, avgProgress: 0 };
+            }
+        }
+        
+        // Основная функция отображения студентов
+        function renderStudents(studentsToShow) {
+            const studentsListDiv = document.getElementById('studentsList');
+            const statsInfoDiv = document.getElementById('statsInfo');
+            
+            if (!studentsToShow || studentsToShow.length === 0) {
+                studentsListDiv.innerHTML = '<p style="text-align: center; padding: 40px; color: #666;">📭 Студенты не найдены. Добавьте первого студента!</p>';
+                statsInfoDiv.innerHTML = '<p>📊 Всего студентов: 0</p>';
+                return;
+            }
+            
+            let tableHtml = `
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>ФИО</th>
+                            <th>Username</th>
+                            <th>Email</th>
+                            <th>Проектов</th>
+                            <th>Прогресс</th>
+                            <th>Статус</th>
+                            <th>Действия</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+            `;
+            
+            for (const student of studentsToShow) {
+                const stats = getStudentStatsLocal(student.id);
+                const canJoin = stats.completed === stats.total && stats.total > 0;
+                
+                tableHtml += `
+                    <tr>
+                        <td>${student.id}</td>
+                        <td><strong>${escapeHtml(student.full_name)}</strong></td>
+                        <td>${escapeHtml(student.username)}</td>
+                        <td>${escapeHtml(student.email)}</td>
+                        <td>${stats.total}</td>
+                        <td style="min-width: 150px;">
+                            <div class="progress-container">
+                                <div class="progress-bar" style="width: ${stats.avgProgress}%"></div>
+                            </div>
+                            <div class="progress-text">${stats.avgProgress}%</div>
+                        </td>
+                        <td>
+                            ${canJoin ? 
+                                '<span class="status-badge status-completed">✅ Допущен</span>' : 
+                                '<span class="status-badge status-in-progress">🔄 В процессе</span>'}
+                        </td>
+                        <td>
+                            <a href="edit_student.html?id=${student.id}" class="btn-small">✏️</a>
+                            <a href="projects.html?student_id=${student.id}" class="btn-small">📊</a>
+                            <a href="add_project.html?student_id=${student.id}" class="btn-small">📚</a>
+                        </td>
+                    </tr>
+                `;
+            }
+            
+            tableHtml += `
+                    </tbody>
+                </table>
+            `;
+            
+            studentsListDiv.innerHTML = tableHtml;
+            statsInfoDiv.innerHTML = `<p>📊 Всего студентов: ${studentsToShow.length}</p>`;
+        }
+        
+        // Загрузка и отображение студентов
+        function loadAndDisplayStudents() {
+            try {
+                // Проверяем наличие localStorage
+                if (typeof localStorage === 'undefined') {
+                    throw new Error('localStorage не поддерживается');
+                }
+                
+                // Получаем всех пользователей
+                const usersRaw = localStorage.getItem('users');
+                
+                let allUsers = [];
+                if (usersRaw) {
+                    allUsers = JSON.parse(usersRaw);
+                }
+                
+                // Фильтруем только студентов
+                const students = allUsers.filter(u => u.role === 'student');
+                
+                // Сохраняем в глобальную переменную
+                window.allStudents = students;
+                
+                // Отображаем
+                renderStudents(students);
+                
+            } catch(e) {
+                const errorBox = document.getElementById('errorBox');
+                errorBox.style.display = 'block';
+                errorBox.innerHTML = '<strong>❌ Ошибка загрузки:</strong> ' + escapeHtml(e.message) + '<br><br>Проверьте консоль браузера (F12)';
+            }
+        }
+        
+        // Поиск
+        function searchStudents() {
+            const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+            if (!searchTerm) {
+                renderStudents(window.allStudents);
+                return;
+            }
+            
+            const filtered = window.allStudents.filter(s => 
+                s.full_name.toLowerCase().includes(searchTerm) || 
+                s.email.toLowerCase().includes(searchTerm)
+            );
+            renderStudents(filtered);
+        }
+        
+        // Сброс
+        function resetSearch() {
+            document.getElementById('searchInput').value = '';
+            renderStudents(window.allStudents);
+        }
+        
+        // Инициализация
+        document.addEventListener('DOMContentLoaded', function() {
+            loadAndDisplayStudents();
+            
+            // Назначаем обработчики
+            const searchBtn = document.getElementById('searchBtn');
+            const resetBtn = document.getElementById('resetBtn');
+            const searchInput = document.getElementById('searchInput');
+            
+            if (searchBtn) searchBtn.onclick = searchStudents;
+            if (resetBtn) resetBtn.onclick = resetSearch;
+            if (searchInput) {
+                searchInput.onkeypress = function(e) {
+                    if (e.key === 'Enter') searchStudents();
+                };
+            }
+        });
+    </script>
+</body>
+</html>

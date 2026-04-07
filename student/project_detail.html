@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Детали проекта</title>
+    <link rel="stylesheet" href="../css/style.css">
+    <script src="../js/data.js"></script>
+    <script src="../js/app.js"></script>
+    <style>
+        .project-info-card {
+            background: #e7f3ff;
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 25px;
+        }
+        .task-list {
+            margin-top: 20px;
+        }
+        .task-item {
+            background: #f8f9fa;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .task-item:hover {
+            background: #e9ecef;
+            transform: translateX(5px);
+        }
+        .task-item.completed {
+            background: #d4edda;
+            border-color: #c3e6cb;
+        }
+        .task-item.completed .task-title {
+            text-decoration: line-through;
+            color: #155724;
+        }
+        .task-info {
+            flex: 1;
+        }
+        .task-title {
+            font-weight: bold;
+            font-size: 1.05em;
+            margin-bottom: 5px;
+        }
+        .task-description {
+            color: #6c757d;
+            font-size: 0.9em;
+        }
+        .task-date {
+            font-size: 0.8em;
+            color: #28a745;
+            margin-top: 5px;
+        }
+        .task-check {
+            font-size: 1.5em;
+            margin-left: 15px;
+        }
+        .progress-large {
+            height: 30px;
+            margin: 20px 0;
+        }
+        .progress-large .progress-bar {
+            line-height: 30px;
+            color: white;
+            text-align: center;
+            font-weight: bold;
+        }
+        .completion-message {
+            text-align: center;
+            padding: 20px;
+            background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+            color: white;
+            border-radius: 12px;
+            margin-top: 20px;
+        }
+        .error-box {
+            background: #ffebee;
+            color: #c62828;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 10px 0;
+            border-left: 4px solid #c62828;
+            display: none;
+        }
+        .back-link {
+            display: inline-block;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="navbar">
+            <div class="nav-links">
+                <a href="dashboard.html">📊 Главная</a>
+                <a href="my_projects.html">📚 Мои проекты</a>
+                <a href="group_project.html">👥 Общий проект</a>
+            </div>
+            <div class="user-info">
+                👨‍🎓 <span class="user-name"></span>
+                <a href="../logout.html" class="logout-btn">🚪 Выйти</a>
+            </div>
+        </div>
+        
+        <header>
+            <h1 id="project-title">📚 Загрузка...</h1>
+            <a href="my_projects.html" class="btn btn-secondary">← Назад к проектам</a>
+        </header>
+        
+        <main>
+            <div id="errorBox" class="error-box"></div>
+            <div id="project-content"></div>
+        </main>
+    </div>
+    
+    <script>
+        // Проверка авторизации студента
+        if (requireStudent()) {
+            
+            function escapeHtml(text) {
+                if (!text) return '';
+                const div = document.createElement('div');
+                div.textContent = text;
+                return div.innerHTML;
+            }
+            
+            function showError(message) {
+                const errorBox = document.getElementById('errorBox');
+                errorBox.innerHTML = '❌ ' + escapeHtml(message);
+                errorBox.style.display = 'block';
+                setTimeout(() => {
+                    errorBox.style.display = 'none';
+                }, 3000);
+            }
+            
+            // Получаем ID проекта из URL
+            const urlParams = new URLSearchParams(window.location.search);
+            const projectId = parseInt(urlParams.get('id'));
+            
+            if (!projectId) {
+                showError('ID проекта не указан');
+                setTimeout(() => {
+                    window.location.href = 'my-projects.html';
+                }, 2000);
+            }
+            
+            // Получаем данные текущего пользователя
+            const user = loadCurrentUser();
+            if (!user) {
+                window.location.href = '../login.html';
+            }
+            
+            // Получаем данные проекта
+            const projects = getAllProjects();
+            const project = projects.find(p => p.id === projectId && p.student_id === user.id);
+            
+            if (!project) {
+                showError('Проект не найден или у вас нет доступа');
+                setTimeout(() => {
+                    window.location.href = 'my-projects.html';
+                }, 2000);
+            }
+            
+            let tasks = getProjectTasks(projectId);
+            
+            function getStatusText(status) {
+                switch(status) {
+                    case 'not_started': return '⭕ Не начат';
+                    case 'in_progress': return '🔄 В процессе';
+                    case 'completed': return '✅ Завершен';
+                    default: return '⭕ Не начат';
+                }
+            }
+            
+            function renderProject() {
+                const progress = project.progress || 0;
+                const isCompleted = progress === 100;
+                
+                const html = `
+                    <div class="project-info-card">
+                        <h3>📋 Информация о проекте</h3>
+                        <p><strong>Описание:</strong> ${escapeHtml(project.description || 'Описание отсутствует')}</p>
+                        ${project.deadline ? `<p><strong>📅 Дедлайн:</strong> ${new Date(project.deadline).toLocaleDateString()}</p>` : ''}
+                        <p><strong>📊 Статус:</strong> ${getStatusText(project.status)}</p>
+                        <p><strong>📅 Создан:</strong> ${new Date(project.created_at).toLocaleDateString()}</p>
+                    </div>
+                    
+                    <div class="dashboard-section">
+                        <h3>📊 Прогресс выполнения</h3>
+                        <div class="progress-container progress-large">
+                            <div class="progress-bar" style="width: ${progress}%">
+                                ${progress}%
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="dashboard-section">
+                        <h3>✅ Задачи проекта</h3>
+                        <p style="color: #666; margin-bottom: 15px;">💡 Нажмите на задачу, чтобы отметить её выполненной/невыполненной</p>
+                        
+                        ${tasks.length === 0 ? 
+                            '<p>📭 Пока нет задач. Преподаватель добавит их позже.</p>' : 
+                            '<div class="task-list">' + tasks.map(task => `
+                                <div class="task-item ${task.is_completed ? 'completed' : ''}" onclick="toggleTask(${task.id})">
+                                    <div class="task-info">
+                                        <div class="task-title">${escapeHtml(task.title)}</div>
+                                        ${task.description ? `<div class="task-description">${escapeHtml(task.description)}</div>` : ''}
+                                        ${task.completed_at ? `<div class="task-date">✅ Выполнено: ${new Date(task.completed_at).toLocaleString()}</div>` : ''}
+                                    </div>
+                                    <div class="task-check">
+                                        ${task.is_completed ? '✅' : '⬜'}
+                                    </div>
+                                </div>
+                            `).join('') + '</div>'
+                        }
+                    </div>
+                    
+                    ${isCompleted ? `
+                        <div class="completion-message">
+                            🎉 Поздравляем! Вы выполнили все задачи проекта! 🎉
+                            <div style="margin-top: 15px;">
+                                <a href="my_projects.html" class="btn" style="background: white; color: #28a745;">Вернуться к проектам</a>
+                            </div>
+                        </div>
+                    ` : ''}
+                `;
+                
+                document.getElementById('project-content').innerHTML = html;
+                document.getElementById('project-title').textContent = `📚 ${escapeHtml(project.title)}`;
+            }
+            
+            // Глобальная функция для переключения статуса задачи
+            window.toggleTask = function(taskId) {
+                const allTasks = JSON.parse(localStorage.getItem('individual_tasks') || '[]');
+                const taskIndex = allTasks.findIndex(t => t.id === taskId);
+                
+                if (taskIndex !== -1) {
+                    // Проверяем, принадлежит ли задача этому проекту
+                    if (allTasks[taskIndex].project_id !== projectId) {
+                        showError('Ошибка: задача не принадлежит этому проекту');
+                        return;
+                    }
+                    
+                    // Переключаем статус
+                    allTasks[taskIndex].is_completed = !allTasks[taskIndex].is_completed;
+                    allTasks[taskIndex].completed_at = allTasks[taskIndex].is_completed ? new Date().toISOString() : null;
+                    localStorage.setItem('individual_tasks', JSON.stringify(allTasks));
+                    
+                    // Обновляем локальный массив задач
+                    tasks = getProjectTasks(projectId);
+                    
+                    // Обновляем прогресс проекта
+                    const newProgress = updateProjectProgress(projectId);
+                    
+                    // Обновляем статус проекта в зависимости от прогресса
+                    const allProjects = getAllProjects();
+                    const projectIndex = allProjects.findIndex(p => p.id === projectId);
+                    if (projectIndex !== -1) {
+                        if (newProgress === 100) {
+                            allProjects[projectIndex].status = 'completed';
+                        } else if (newProgress > 0) {
+                            allProjects[projectIndex].status = 'in_progress';
+                        } else {
+                            allProjects[projectIndex].status = 'not_started';
+                        }
+                        allProjects[projectIndex].progress = newProgress;
+                        localStorage.setItem('individual_projects', JSON.stringify(allProjects));
+                        
+                        // Обновляем текущий объект проекта
+                        project.status = allProjects[projectIndex].status;
+                        project.progress = newProgress;
+                    }
+                    
+                    // Перерисовываем страницу
+                    renderProject();
+                }
+            };
+            
+            // Инициализация
+            if (project) {
+                renderProject();
+            }
+            
+        } else {
+            // Если не студент, показываем сообщение
+            document.body.innerHTML = '<div style="text-align: center; padding: 50px;"><h1>⛔ Доступ запрещен</h1><p>Только для студентов</p><a href="../index.html">Вернуться на главную</a></div>';
+        }
+    </script>
+</body>
+</html>

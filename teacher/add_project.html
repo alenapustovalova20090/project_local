@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Добавление проекта</title>
+    <link rel="stylesheet" href="../css/style.css">
+    <script src="../js/data.js"></script>
+    <script src="../js/app.js"></script>
+    <style>
+        .error-box {
+            background: #ffebee;
+            color: #c62828;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 10px 0;
+            border-left: 4px solid #c62828;
+            display: none;
+        }
+        .success-box {
+            background: #d4edda;
+            color: #155724;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 10px 0;
+            border-left: 4px solid #28a745;
+            display: none;
+        }
+        .form-hint {
+            font-size: 0.85em;
+            color: #6c757d;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="navbar">
+            <div class="nav-links">
+                <a href="dashboard.html">📊 Главная</a>
+                <a href="students.html">👥 Студенты</a>
+                <a href="projects.html" class="active">📚 Проекты</a>
+                <a href="group_project.html">👥 Общий проект</a>
+            </div>
+            <div class="user-info">
+                👨‍🏫 <span class="user-name"></span>
+                <a href="../logout.html" class="logout-btn">🚪 Выйти</a>
+            </div>
+        </div>
+        
+        <header>
+            <h1>➕ Добавление нового проекта</h1>
+            <a href="projects.html" class="btn btn-secondary">← Назад к списку</a>
+        </header>
+        
+        <main>
+            <div id="errorBox" class="error-box"></div>
+            <div id="successBox" class="success-box"></div>
+            
+            <form id="addProjectForm" class="auth-form">
+                <div class="form-group">
+                    <label for="student_id">👨‍🎓 Студент:</label>
+                    <select id="student_id" name="student_id" required>
+                        <option value="">Выберите студента</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label for="title">📚 Название проекта:</label>
+                    <input type="text" id="title" name="title" required placeholder="Введите название проекта">
+                </div>
+                
+                <div class="form-group">
+                    <label for="description">📝 Описание:</label>
+                    <textarea id="description" name="description" rows="5" placeholder="Подробное описание проекта..."></textarea>
+                </div>
+                
+                <div class="form-group">
+                    <label for="deadline">📅 Дедлайн:</label>
+                    <input type="date" id="deadline" name="deadline">
+                    <div class="form-hint">Необязательное поле</div>
+                </div>
+                
+                <div class="form-group">
+                    <label for="tasks">✅ Задачи (каждая задача с новой строки):</label>
+                    <textarea id="tasks" name="tasks" rows="4" placeholder="Пример:&#10;1. Провести анализ требований&#10;2. Разработать дизайн&#10;3. Написать код&#10;4. Протестировать приложение"></textarea>
+                    <div class="form-hint">Каждая задача будет создана автоматически</div>
+                </div>
+                
+                <button type="submit" class="btn">✅ Создать проект</button>
+            </form>
+        </main>
+    </div>
+    
+    <script>
+        // Проверка авторизации преподавателя
+        if (requireTeacher()) {
+            
+            function escapeHtml(text) {
+                if (!text) return '';
+                const div = document.createElement('div');
+                div.textContent = text;
+                return div.innerHTML;
+            }
+            
+            function showError(message) {
+                const errorBox = document.getElementById('errorBox');
+                errorBox.innerHTML = '❌ ' + escapeHtml(message);
+                errorBox.style.display = 'block';
+                setTimeout(() => {
+                    errorBox.style.display = 'none';
+                }, 3000);
+            }
+            
+            function showSuccess(message) {
+                const successBox = document.getElementById('successBox');
+                successBox.innerHTML = '✅ ' + escapeHtml(message);
+                successBox.style.display = 'block';
+                setTimeout(() => {
+                    successBox.style.display = 'none';
+                }, 2000);
+            }
+            
+            // Получаем параметры из URL
+            const urlParams = new URLSearchParams(window.location.search);
+            const preselectedStudentId = urlParams.get('student_id');
+            
+            // Функция для загрузки списка студентов
+            function loadStudents() {
+                try {
+                    const students = getAllStudents();
+                    const select = document.getElementById('student_id');
+                    
+                    // Очищаем select, оставляя только первый пустой option
+                    select.innerHTML = '<option value="">Выберите студента</option>';
+                    
+                    if (students.length === 0) {
+                        select.innerHTML = '<option value="">Нет студентов. Сначала добавьте студентов.</option>';
+                        return;
+                    }
+                    
+                    // Добавляем студентов
+                    students.forEach(student => {
+                        const option = document.createElement('option');
+                        option.value = student.id;
+                        option.textContent = student.full_name + ' (' + student.email + ')';
+                        if (preselectedStudentId && parseInt(preselectedStudentId) === student.id) {
+                            option.selected = true;
+                        }
+                        select.appendChild(option);
+                    });
+                } catch(e) {
+                    console.error('Ошибка загрузки студентов:', e);
+                    showError('Ошибка загрузки списка студентов');
+                }
+            }
+            
+            // Функция для создания задач
+            function createTasks(projectId, tasksText) {
+                if (!tasksText || !tasksText.trim()) return;
+                
+                const tasksList = tasksText.split('\n').filter(t => t.trim());
+                if (tasksList.length === 0) return;
+                
+                const allTasks = JSON.parse(localStorage.getItem('individual_tasks') || '[]');
+                let nextTaskId = parseInt(localStorage.getItem('nextTaskId') || '1');
+                
+                tasksList.forEach(taskTitle => {
+                    // Удаляем нумерацию в начале, если есть (например "1. ", "2. ")
+                    let cleanTitle = taskTitle.trim();
+                    cleanTitle = cleanTitle.replace(/^\d+[\.\)]\s*/, '');
+                    
+                    if (cleanTitle) {
+                        allTasks.push({
+                            id: nextTaskId,
+                            project_id: projectId,
+                            title: cleanTitle,
+                            description: '',
+                            is_completed: false,
+                            completed_at: null
+                        });
+                        nextTaskId++;
+                    }
+                });
+                
+                localStorage.setItem('individual_tasks', JSON.stringify(allTasks));
+                localStorage.setItem('nextTaskId', nextTaskId.toString());
+            }
+            
+            // Обработчик отправки формы
+            document.getElementById('addProjectForm').addEventListener('submit', function(e) {
+                e.preventDefault();
+                
+                const student_id = parseInt(document.getElementById('student_id').value);
+                const title = document.getElementById('title').value.trim();
+                const description = document.getElementById('description').value.trim();
+                const deadline = document.getElementById('deadline').value;
+                const tasksText = document.getElementById('tasks').value;
+                
+                // Валидация
+                if (!student_id) {
+                    showError('Пожалуйста, выберите студента');
+                    return;
+                }
+                
+                if (!title) {
+                    showError('Пожалуйста, укажите название проекта');
+                    return;
+                }
+                
+                try {
+                    // Получаем существующие проекты
+                    const projects = getAllProjects();
+                    const nextId = parseInt(localStorage.getItem('nextProjectId') || '1');
+                    
+                    // Создаем новый проект
+                    const newProject = {
+                        id: nextId,
+                        student_id: student_id,
+                        title: title,
+                        description: description,
+                        status: 'not_started',
+                        progress: 0,
+                        deadline: deadline || null,
+                        created_at: new Date().toISOString()
+                    };
+                    
+                    projects.push(newProject);
+                    localStorage.setItem('individual_projects', JSON.stringify(projects));
+                    localStorage.setItem('nextProjectId', (nextId + 1).toString());
+                    
+                    // Создаем задачи
+                    createTasks(nextId, tasksText);
+                    
+                    showSuccess('Проект успешно создан! Перенаправление...');
+                    
+                    // Очищаем форму
+                    document.getElementById('addProjectForm').reset();
+                    document.getElementById('student_id').value = '';
+                    document.getElementById('tasks').value = '';
+                    
+                    // Перенаправляем через 1.5 секунды
+                    setTimeout(() => {
+                        window.location.href = 'projects.html';
+                    }, 1500);
+                    
+                } catch(e) {
+                    console.error('Ошибка при создании проекта:', e);
+                    showError('Ошибка при создании проекта: ' + e.message);
+                }
+            });
+            
+            // Загружаем список студентов при загрузке страницы
+            document.addEventListener('DOMContentLoaded', function() {
+                loadStudents();
+            });
+            
+        } else {
+            // Если не преподаватель, показываем сообщение
+            document.body.innerHTML = '<div style="text-align: center; padding: 50px;"><h1>⛔ Доступ запрещен</h1><p>Только для преподавателей</p><a href="../index.html">Вернуться на главную</a></div>';
+        }
+    </script>
+</body>
+</html>

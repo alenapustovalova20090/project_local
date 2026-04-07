@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Общий проект</title>
+    <link rel="stylesheet" href="../css/style.css">
+    <script src="../js/data.js"></script>
+    <script src="../js/app.js"></script>
+    <style>
+        .project-hero {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 40px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+            text-align: center;
+        }
+        .project-hero h1 {
+            font-size: 2em;
+            margin-bottom: 15px;
+        }
+        .project-hero p {
+            font-size: 1.1em;
+            margin-bottom: 20px;
+            opacity: 0.95;
+        }
+        .team-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+        .team-member {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 10px;
+            border-left: 4px solid #667eea;
+        }
+        .team-member-name {
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        .team-member-date {
+            font-size: 0.85em;
+            color: #666;
+        }
+        .lock-screen {
+            text-align: center;
+            padding: 60px 20px;
+            background: #f8f9fa;
+            border-radius: 15px;
+        }
+        .lock-icon {
+            font-size: 64px;
+            margin-bottom: 20px;
+        }
+        .join-btn {
+            margin-top: 20px;
+            font-size: 1.2em;
+            padding: 15px 30px;
+        }
+        .stats-badge {
+            display: inline-block;
+            padding: 8px 16px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 20px;
+            margin: 5px;
+        }
+        .group-task-item {
+            background: #f8f9fa;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .group-task-item.completed {
+            background: #d4edda;
+            border-color: #c3e6cb;
+        }
+        .group-task-item.completed .group-task-title {
+            text-decoration: line-through;
+            color: #155724;
+        }
+        .group-task-info {
+            flex: 1;
+        }
+        .group-task-title {
+            font-weight: bold;
+            font-size: 1.05em;
+            margin-bottom: 5px;
+        }
+        .group-task-description {
+            color: #6c757d;
+            font-size: 0.9em;
+        }
+        .group-task-assigned {
+            font-size: 0.85em;
+            color: #667eea;
+            margin-top: 5px;
+        }
+        .group-task-date {
+            font-size: 0.8em;
+            color: #28a745;
+            margin-top: 5px;
+        }
+        .dashboard-section {
+            background: white;
+            border-radius: 12px;
+            padding: 25px;
+            margin-bottom: 30px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .section-title {
+            font-size: 1.3em;
+            margin-bottom: 20px;
+            color: #2d3748;
+            border-bottom: 2px solid #e2e8f0;
+            padding-bottom: 10px;
+        }
+        .error-box {
+            background: #ffebee;
+            color: #c62828;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 10px 0;
+            border-left: 4px solid #c62828;
+            display: none;
+        }
+        .success-message {
+            background: #d4edda;
+            color: #155724;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 10px 0;
+            border-left: 4px solid #28a745;
+        }
+        .info-box {
+            background: #e3f2fd;
+            color: #1565c0;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 10px 0;
+            border-left: 4px solid #2196f3;
+        }
+        .btn-small {
+            display: inline-block;
+            padding: 5px 12px;
+            background: #667eea;
+            color: white;
+            text-decoration: none;
+            border-radius: 5px;
+            font-size: 0.85em;
+            border: none;
+            cursor: pointer;
+        }
+        .btn-small:hover {
+            background: #5a67d8;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="navbar">
+            <div class="nav-links">
+                <a href="dashboard.html">📊 Главная</a>
+                <a href="my_projects.html">📚 Мои проекты</a>
+                <a href="group_project.html" class="active">👥 Общий проект</a>
+            </div>
+            <div class="user-info">
+                👨‍🎓 <span class="user-name"></span>
+                <a href="../logout.html" class="logout-btn">🚪 Выйти</a>
+            </div>
+        </div>
+        
+        <main>
+            <div id="errorBox" class="error-box"></div>
+            <div id="group-content"></div>
+        </main>
+    </div>
+    
+    <script>
+        // Проверка авторизации студента
+        if (requireStudent()) {
+            
+            function escapeHtml(text) {
+                if (!text) return '';
+                const div = document.createElement('div');
+                div.textContent = text;
+                return div.innerHTML;
+            }
+            
+            function showError(message) {
+                const errorBox = document.getElementById('errorBox');
+                errorBox.innerHTML = '❌ ' + escapeHtml(message);
+                errorBox.style.display = 'block';
+                setTimeout(() => {
+                    errorBox.style.display = 'none';
+                }, 3000);
+            }
+            
+            // Получаем данные текущего пользователя
+            const user = loadCurrentUser();
+            if (!user) {
+                window.location.href = '../login.html';
+            }
+            
+            // Получаем данные
+            const stats = getStudentStats(user.id);
+            const canJoinGroup = stats.total > 0 && stats.completed === stats.total;
+            const groupProject = getGroupProject();
+            const members = getGroupProjectMembers();
+            const isMember = members.some(m => m.student_id === user.id);
+            let groupTasks = getGroupTasks();
+            
+            function getStudentNameById(studentId) {
+                const students = getAllStudents();
+                const student = students.find(s => s.id === studentId);
+                return student ? student.full_name : 'Неизвестно';
+            }
+            
+            function getStatusText(status) {
+                switch(status) {
+                    case 'planning': return '📋 Планирование';
+                    case 'in_progress': return '🔄 В процессе';
+                    case 'completed': return '✅ Завершен';
+                    default: return '📋 Планирование';
+                }
+            }
+            
+            function renderContent() {
+                if (!canJoinGroup) {
+                    // Студент еще не выполнил все проекты
+                    const html = `
+                        <div class="lock-screen">
+                            <div class="lock-icon">🔒</div>
+                            <h2>Доступ к общему проекту ограничен</h2>
+                            <p>Чтобы присоединиться к общему проекту, необходимо выполнить все индивидуальные проекты на 100%.</p>
+                            <div class="info-box" style="display: inline-block; margin-top: 15px;">
+                                📊 Выполнено ${stats.completed} из ${stats.total} проектов
+                            </div>
+                            <br><br>
+                            <a href="my_projects.html" class="btn">📚 Перейти к моим проектам</a>
+                        </div>
+                    `;
+                    document.getElementById('group-content').innerHTML = html;
+                    return;
+                }
+                
+                if (!groupProject) {
+                    // Нет общего проекта
+                    const html = `
+                        <div class="lock-screen">
+                            <div class="lock-icon">📭</div>
+                            <h2>Общий проект еще не создан</h2>
+                            <p>Преподаватель создаст общий проект в ближайшее время.</p>
+                            <a href="dashboard.html" class="btn" style="margin-top: 20px;">Вернуться на главную</a>
+                        </div>
+                    `;
+                    document.getElementById('group-content').innerHTML = html;
+                    return;
+                }
+                
+                if (!isMember) {
+                    // Студент допущен, но еще не присоединился
+                    const html = `
+                        <div class="project-hero">
+                            <h1>👥 ${escapeHtml(groupProject.title)}</h1>
+                            <p>${escapeHtml(groupProject.description)}</p>
+                            <div>
+                                <span class="stats-badge">
+                                    📊 Статус: ${getStatusText(groupProject.status)}
+                                </span>
+                                <span class="stats-badge">
+                                    👥 Участников: ${members.length}
+                                </span>
+                            </div>
+                            <form id="joinForm">
+                                <button type="submit" class="btn join-btn" style="background: white; color: #667eea; margin-top: 20px;">
+                                    🚀 Присоединиться к проекту
+                                </button>
+                            </form>
+                        </div>
+                    `;
+                    document.getElementById('group-content').innerHTML = html;
+                    
+                    document.getElementById('joinForm').addEventListener('submit', function(e) {
+                        e.preventDefault();
+                        if (addToGroupProject(user.id)) {
+                            showSuccessMessage('Вы успешно присоединились к проекту!');
+                            setTimeout(() => {
+                                location.reload();
+                            }, 1500);
+                        } else {
+                            showError('Не удалось присоединиться к проекту');
+                        }
+                    });
+                    return;
+                }
+                
+                // Студент является участником проекта
+                const memberInfo = members.find(m => m.student_id === user.id);
+                const myTasks = groupTasks.filter(t => !t.assigned_to || t.assigned_to === user.id);
+                
+                const html = `
+                    <div class="project-hero">
+                        <h1>👥 ${escapeHtml(groupProject.title)}</h1>
+                        <p>${escapeHtml(groupProject.description)}</p>
+                        <div>
+                            <span class="stats-badge">📊 Статус: ${getStatusText(groupProject.status)}</span>
+                            <span class="stats-badge">👥 Участников: ${members.length}</span>
+                            <span class="stats-badge">📅 Вы присоединились: ${new Date(memberInfo.joined_at).toLocaleDateString()}</span>
+                        </div>
+                    </div>
+                    
+                    <div class="dashboard-section">
+                        <h2 class="section-title">👥 Команда проекта</h2>
+                        <div class="team-grid">
+                            ${members.map(member => {
+                                const student = getAllStudents().find(s => s.id === member.student_id);
+                                return `
+                                    <div class="team-member">
+                                        <div class="team-member-name">${escapeHtml(student?.full_name || 'Неизвестно')}</div>
+                                        <div class="team-member-date">📅 Присоединился: ${new Date(member.joined_at).toLocaleDateString()}</div>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+                    
+                    <div class="dashboard-section">
+                        <h2 class="section-title">✅ Задачи проекта</h2>
+                        ${groupTasks.length === 0 ? 
+                            '<p>📭 Пока нет задач. Преподаватель добавит их позже.</p>' : 
+                            '<div>' + groupTasks.map(task => `
+                                <div class="group-task-item ${task.is_completed ? 'completed' : ''}">
+                                    <div class="group-task-info">
+                                        <div class="group-task-title">${escapeHtml(task.title)}</div>
+                                        ${task.description ? `<div class="group-task-description">${escapeHtml(task.description)}</div>` : ''}
+                                        ${task.assigned_to ? 
+                                            `<div class="group-task-assigned">👤 Назначено: ${escapeHtml(getStudentNameById(task.assigned_to))}</div>` : 
+                                            '<div class="group-task-assigned">👥 Общая задача (для всех)</div>'}
+                                        ${task.completed_at ? `<div class="group-task-date">✅ Выполнено: ${new Date(task.completed_at).toLocaleString()}</div>` : ''}
+                                    </div>
+                                    ${!task.is_completed && (!task.assigned_to || task.assigned_to === user.id) ? 
+                                        `<button onclick="completeTask(${task.id})" class="btn-small">✅ Выполнить</button>` : 
+                                        task.is_completed ? '<span style="color: #28a745;">✅ Выполнено</span>' : 
+                                        '<span style="color: #999;">👤 Назначено другому</span>'}
+                                </div>
+                            `).join('') + '</div>'
+                        }
+                    </div>
+                    
+                    ${groupProject.status === 'completed' ? `
+                        <div class="success-message" style="text-align: center; font-size: 1.2em; padding: 20px;">
+                            🎉 Поздравляем! Общий проект успешно завершен! 🎉
+                        </div>
+                    ` : ''}
+                `;
+                
+                document.getElementById('group-content').innerHTML = html;
+            }
+            
+            function showSuccessMessage(message) {
+                const successDiv = document.createElement('div');
+                successDiv.className = 'success-message';
+                successDiv.innerHTML = '✅ ' + escapeHtml(message);
+                const container = document.getElementById('group-content');
+                if (container && container.firstChild) {
+                    container.insertBefore(successDiv, container.firstChild);
+                } else {
+                    document.getElementById('group-content').innerHTML = '<div class="success-message">✅ ' + escapeHtml(message) + '</div>';
+                }
+                setTimeout(() => {
+                    if (successDiv) successDiv.remove();
+                }, 3000);
+            }
+            
+            // Глобальная функция для выполнения задачи
+            window.completeTask = function(taskId) {
+                if (completeGroupTask(taskId)) {
+                    groupTasks = getGroupTasks();
+                    showSuccessMessage('Задача отмечена как выполненная!');
+                    renderContent();
+                } else {
+                    showError('Не удалось отметить задачу');
+                }
+            };
+            
+            // Инициализация
+            renderContent();
+            
+        } else {
+            // Если не студент, показываем сообщение
+            document.body.innerHTML = '<div style="text-align: center; padding: 50px;"><h1>⛔ Доступ запрещен</h1><p>Только для студентов</p><a href="../index.html">Вернуться на главную</a></div>';
+        }
+    </script>
+</body>
+</html>

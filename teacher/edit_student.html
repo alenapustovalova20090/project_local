@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Редактирование студента</title>
+    <link rel="stylesheet" href="../css/style.css">
+    <script src="../js/data.js"></script>
+    <script src="../js/app.js"></script>
+    <style>
+        .error-box {
+            background: #ffebee;
+            color: #c62828;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 10px 0;
+            border-left: 4px solid #c62828;
+            display: none;
+        }
+        .success-box {
+            background: #d4edda;
+            color: #155724;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 10px 0;
+            border-left: 4px solid #28a745;
+            display: none;
+        }
+        .info-box {
+            background: #e3f2fd;
+            color: #1565c0;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 20px;
+            border-left: 4px solid #2196f3;
+        }
+        .form-hint {
+            font-size: 0.85em;
+            color: #6c757d;
+            margin-top: 5px;
+        }
+        .stats-mini {
+            display: flex;
+            gap: 15px;
+            margin-top: 10px;
+            flex-wrap: wrap;
+        }
+        .stat-mini {
+            background: #e9ecef;
+            padding: 5px 12px;
+            border-radius: 15px;
+            font-size: 0.85em;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="navbar">
+            <div class="nav-links">
+                <a href="dashboard.html">📊 Главная</a>
+                <a href="students.html" class="active">👥 Студенты</a>
+                <a href="projects.html">📚 Проекты</a>
+                <a href="group-project.html">👥 Общий проект</a>
+            </div>
+            <div class="user-info">
+                👨‍🏫 <span class="user-name"></span>
+                <a href="../logout.html" class="logout-btn">🚪 Выйти</a>
+            </div>
+        </div>
+        
+        <header>
+            <h1>✏️ Редактирование студента</h1>
+            <a href="students.html" class="btn btn-secondary">← Назад к списку</a>
+        </header>
+        
+        <main>
+            <div id="errorBox" class="error-box"></div>
+            <div id="successBox" class="success-box"></div>
+            
+            <form id="editStudentForm" class="auth-form">
+                <div class="form-group">
+                    <label for="full_name">📝 Полное имя:</label>
+                    <input type="text" id="full_name" name="full_name" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="username">👤 Имя пользователя:</label>
+                    <input type="text" id="username" name="username" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="email">📧 Email:</label>
+                    <input type="email" id="email" name="email" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="password">🔑 Новый пароль (оставьте пустым, чтобы не менять):</label>
+                    <input type="password" id="password" name="password" placeholder="Введите новый пароль">
+                    <div class="form-hint">Минимум 6 символов</div>
+                </div>
+                
+                <div class="form-group">
+                    <label for="confirm_password">🔑 Подтвердите пароль:</label>
+                    <input type="password" id="confirm_password" name="confirm_password" placeholder="Повторите новый пароль">
+                </div>
+                
+                <button type="submit" class="btn">💾 Сохранить изменения</button>
+            </form>
+            
+            <div id="infoBox" class="info-box"></div>
+        </main>
+    </div>
+    
+    <script>
+        // Проверка авторизации преподавателя
+        if (requireTeacher()) {
+            
+            function escapeHtml(text) {
+                if (!text) return '';
+                const div = document.createElement('div');
+                div.textContent = text;
+                return div.innerHTML;
+            }
+            
+            function showError(message) {
+                const errorBox = document.getElementById('errorBox');
+                errorBox.innerHTML = '❌ ' + escapeHtml(message);
+                errorBox.style.display = 'block';
+                setTimeout(() => {
+                    errorBox.style.display = 'none';
+                }, 3000);
+            }
+            
+            function showSuccess(message) {
+                const successBox = document.getElementById('successBox');
+                successBox.innerHTML = '✅ ' + escapeHtml(message);
+                successBox.style.display = 'block';
+                setTimeout(() => {
+                    successBox.style.display = 'none';
+                }, 2000);
+            }
+            
+            // Получаем ID студента из URL
+            const urlParams = new URLSearchParams(window.location.search);
+            const studentId = parseInt(urlParams.get('id'));
+            
+            if (!studentId) {
+                showError('ID студента не указан');
+                setTimeout(() => {
+                    window.location.href = 'students.html';
+                }, 2000);
+            }
+            
+            // Получаем данные студента
+            const students = getUsers();
+            const student = students.find(s => s.id === studentId && s.role === 'student');
+            
+            if (!student) {
+                showError('Студент не найден');
+                setTimeout(() => {
+                    window.location.href = 'students.html';
+                }, 2000);
+            }
+            
+            // Получаем статистику студента
+            const studentStats = getStudentStats(studentId);
+            const canJoinGroup = studentStats.completed === studentStats.total && studentStats.total > 0;
+            
+            // Заполняем форму данными студента
+            document.getElementById('full_name').value = student.full_name;
+            document.getElementById('username').value = student.username;
+            document.getElementById('email').value = student.email;
+            
+            // Заполняем информационный блок
+            document.getElementById('infoBox').innerHTML = `
+                <h3>ℹ️ Информация о студенте</h3>
+                <p><strong>ID:</strong> ${student.id}</p>
+                <p><strong>Дата регистрации:</strong> ${new Date(student.created_at).toLocaleString()}</p>
+                <div class="stats-mini">
+                    <span class="stat-mini">📚 Проектов: ${studentStats.total}</span>
+                    <span class="stat-mini">✅ Завершено: ${studentStats.completed}</span>
+                    <span class="stat-mini">📊 Прогресс: ${studentStats.avgProgress}%</span>
+                    <span class="stat-mini">${canJoinGroup ? '🎯 Допущен к общему проекту' : '🔒 Не допущен к общему проекту'}</span>
+                </div>
+            `;
+            
+            // Обработчик отправки формы
+            document.getElementById('editStudentForm').addEventListener('submit', function(e) {
+                e.preventDefault();
+                
+                const full_name = document.getElementById('full_name').value.trim();
+                const username = document.getElementById('username').value.trim();
+                const email = document.getElementById('email').value.trim();
+                const password = document.getElementById('password').value;
+                const confirm = document.getElementById('confirm_password').value;
+                
+                // Валидация
+                if (!full_name || !username || !email) {
+                    showError('Пожалуйста, заполните все обязательные поля');
+                    return;
+                }
+                
+                if (password && password !== confirm) {
+                    showError('Пароли не совпадают');
+                    return;
+                }
+                
+                if (password && password.length < 6) {
+                    showError('Пароль должен содержать не менее 6 символов');
+                    return;
+                }
+                
+                try {
+                    // Проверка уникальности username (кроме текущего студента)
+                    const allUsers = getUsers();
+                    const existingUser = allUsers.find(u => 
+                        (u.username === username || u.email === email) && u.id !== studentId
+                    );
+                    
+                    if (existingUser) {
+                        showError('Пользователь с таким именем или email уже существует');
+                        return;
+                    }
+                    
+                    // Обновляем данные студента
+                    const userIndex = allUsers.findIndex(u => u.id === studentId);
+                    
+                    if (userIndex !== -1) {
+                        allUsers[userIndex].full_name = full_name;
+                        allUsers[userIndex].username = username;
+                        allUsers[userIndex].email = email;
+                        
+                        if (password) {
+                            allUsers[userIndex].password = password;
+                        }
+                        
+                        localStorage.setItem('users', JSON.stringify(allUsers));
+                        
+                        showSuccess('Данные студента успешно обновлены!');
+                        
+                        // Очищаем поля пароля
+                        document.getElementById('password').value = '';
+                        document.getElementById('confirm_password').value = '';
+                        
+                        // Обновляем информационный блок
+                        const updatedStudent = allUsers[userIndex];
+                        const updatedStats = getStudentStats(studentId);
+                        const updatedCanJoin = updatedStats.completed === updatedStats.total && updatedStats.total > 0;
+                        
+                        document.getElementById('infoBox').innerHTML = `
+                            <h3>ℹ️ Информация о студенте</h3>
+                            <p><strong>ID:</strong> ${updatedStudent.id}</p>
+                            <p><strong>Дата регистрации:</strong> ${new Date(updatedStudent.created_at).toLocaleString()}</p>
+                            <div class="stats-mini">
+                                <span class="stat-mini">📚 Проектов: ${updatedStats.total}</span>
+                                <span class="stat-mini">✅ Завершено: ${updatedStats.completed}</span>
+                                <span class="stat-mini">📊 Прогресс: ${updatedStats.avgProgress}%</span>
+                                <span class="stat-mini">${updatedCanJoin ? '🎯 Допущен к общему проекту' : '🔒 Не допущен к общему проекту'}</span>
+                            </div>
+                        `;
+                        
+                        // Перенаправление через 1.5 секунды
+                        setTimeout(() => {
+                            window.location.href = 'students.html';
+                        }, 1500);
+                    }
+                    
+                } catch(e) {
+                    console.error('Ошибка при обновлении студента:', e);
+                    showError('Ошибка при обновлении данных: ' + e.message);
+                }
+            });
+            
+        } else {
+            // Если не преподаватель, показываем сообщение
+            document.body.innerHTML = '<div style="text-align: center; padding: 50px;"><h1>⛔ Доступ запрещен</h1><p>Только для преподавателей</p><a href="../index.html">Вернуться на главную</a></div>';
+        }
+    </script>
+</body>
+</html>
