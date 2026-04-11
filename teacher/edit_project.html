@@ -8,18 +8,17 @@
     <script src="../js/data.js"></script>
     <script src="../js/app.js"></script>
     <style>
-        .task-list {
-            margin-top: 20px;
-        }
         .task-item {
             background: #f8f9fa;
-            border: 1px solid #dee2e6;
+            border: 1px solid #e2e8f0;
             border-radius: 8px;
-            padding: 15px;
+            padding: 12px;
             margin-bottom: 10px;
             display: flex;
             justify-content: space-between;
             align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
         }
         .task-item.completed {
             background: #d4edda;
@@ -27,57 +26,38 @@
         }
         .task-info {
             flex: 1;
+            min-width: 200px;
         }
         .task-title {
             font-weight: bold;
-            margin-bottom: 5px;
         }
         .task-description {
-            color: #6c757d;
             font-size: 0.85em;
+            color: #666;
         }
-        .task-date {
+        .task-attachment-info {
             font-size: 0.8em;
             color: #28a745;
             margin-top: 5px;
         }
-        .task-actions {
-            display: flex;
-            gap: 10px;
-        }
         .add-task-form {
             margin-top: 20px;
-            padding: 20px;
+            padding: 15px;
             background: #f8f9fa;
             border-radius: 8px;
         }
-        .progress-large {
-            height: 30px;
-            margin: 20px 0;
+        .task-actions {
+            display: flex;
+            gap: 8px;
         }
-        .progress-large .progress-bar {
-            line-height: 30px;
-            color: white;
-            text-align: center;
-            font-weight: bold;
+        .btn-small {
+            padding: 4px 10px;
+            font-size: 0.8em;
+            cursor: pointer;
         }
-        .error-box {
-            background: #ffebee;
-            color: #c62828;
-            padding: 15px;
-            border-radius: 8px;
-            margin: 10px 0;
-            border-left: 4px solid #c62828;
-            display: none;
-        }
-        .success-box {
-            background: #d4edda;
-            color: #155724;
-            padding: 15px;
-            border-radius: 8px;
-            margin: 10px 0;
-            border-left: 4px solid #28a745;
-            display: none;
+        .attachment-icon {
+            font-size: 0.85em;
+            color: #667eea;
         }
     </style>
 </head>
@@ -88,64 +68,121 @@
                 <a href="dashboard.html">📊 Главная</a>
                 <a href="students.html">👥 Студенты</a>
                 <a href="projects.html" class="active">📚 Проекты</a>
-                <a href="group-project.html">👥 Общий проект</a>
+                <a href="group_project.html">👥 Общий проект</a>
             </div>
             <div class="user-info">
-                👨‍🏫 <span class="user-name"></span>
+                👨‍🏫 <span class="user-name" style="color: #3498db"></span>
                 <a href="../logout.html" class="logout-btn">🚪 Выйти</a>
             </div>
         </div>
-
+        
         <header>
-            <h1 id="page-title">✏️ Редактирование проекта</h1>
+            <h1>✏️ Редактирование проекта</h1>
             <a href="projects.html" class="btn btn-secondary">← Назад к списку</a>
         </header>
-
+        
         <main>
-            <div id="errorBox" class="error-box"></div>
-            <div id="successBox" class="success-box"></div>
+            <div id="error-message" class="error-message" style="display: none;"></div>
+            <div id="success-message" class="success-message" style="display: none;"></div>
+            
             <div id="project-content"></div>
         </main>
     </div>
     
     <script>
         // Проверка авторизации преподавателя
-        if (requireTeacher()) {
-            
-            function escapeHtml(text) {
-                if (!text) return '';
-                const div = document.createElement('div');
-                div.textContent = text;
-                return div.innerHTML;
+        if (typeof requireTeacher !== 'undefined') {
+            if (!requireTeacher()) {
+                // Если requireTeacher вернул false, останавливаем выполнение
+                // Но не используем return вне функции
             }
+        }
+        
+        // Получаем ID проекта из URL
+        const urlParams = new URLSearchParams(window.location.search);
+        const projectId = parseInt(urlParams.get('id'));
+        
+        // Функция для получения вложения
+        function getTaskAttachment(taskId) {
+            const attachments = JSON.parse(localStorage.getItem('task_attachments') || '{}');
+            return attachments[taskId];
+        }
+        
+        function escapeHtml(text) {
+            if (!text) return '';
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+        
+        // Получаем данные проекта
+        let projects = getAllProjects();
+        let project = projects.find(p => p.id === projectId);
+        
+        if (!project) {
+            window.location.href = 'projects.html';
+        }
+        
+        const students = getAllStudents();
+        let tasks = getProjectTasks(projectId);
+        
+        // Функция переключения статуса задачи
+        window.toggleTaskStatus = function(taskId) {
+            const allTasks = JSON.parse(localStorage.getItem('individual_tasks') || '[]');
+            const taskIndex = allTasks.findIndex(t => t.id === taskId);
             
-            function showError(message) {
-                const errorBox = document.getElementById('errorBox');
-                errorBox.innerHTML = '❌ ' + escapeHtml(message);
-                errorBox.style.display = 'block';
-                setTimeout(() => {
-                    errorBox.style.display = 'none';
-                }, 3000);
+            if (taskIndex !== -1) {
+                const newStatus = !allTasks[taskIndex].is_completed;
+                allTasks[taskIndex].is_completed = newStatus;
+                allTasks[taskIndex].completed_at = newStatus ? new Date().toISOString() : null;
+                localStorage.setItem('individual_tasks', JSON.stringify(allTasks));
+                
+                // Обновляем прогресс проекта
+                updateProjectProgress(projectId);
+                
+                // Перерисовываем страницу
+                renderProject();
             }
-            
-            function showSuccess(message) {
-                const successBox = document.getElementById('successBox');
-                successBox.innerHTML = '✅ ' + escapeHtml(message);
-                successBox.style.display = 'block';
-                setTimeout(() => {
-                    successBox.style.display = 'none';
-                }, 2000);
+        };
+        
+        // Функция удаления задачи
+        window.deleteTask = function(taskId) {
+            if (confirm('Удалить задачу? Это действие нельзя отменить.')) {
+                let allTasks = JSON.parse(localStorage.getItem('individual_tasks') || '[]');
+                allTasks = allTasks.filter(t => t.id !== taskId);
+                localStorage.setItem('individual_tasks', JSON.stringify(allTasks));
+                
+                // Обновляем прогресс проекта
+                updateProjectProgress(projectId);
+                
+                // Перерисовываем страницу
+                renderProject();
             }
+        };
+        
+        // Функция добавления новой задачи
+        window.addNewTask = function() {
+            const taskTitle = document.getElementById('task_title').value;
+            const taskDesc = document.getElementById('task_description').value;
             
-            // Получаем ID проекта из URL
-            const urlParams = new URLSearchParams(window.location.search);
-            const projectId = parseInt(urlParams.get('id'));
-            
-            if (!projectId) {
-                showError('ID проекта не указан');
-                setTimeout(() => {
-                    window.location.href = 'projects.html';
-                }, 2000);
+            if (!taskTitle.trim()) {
+                alert('Введите название задачи');
+                return;
+            }
+        };
+        
+        // Функция удаления задачи
+        window.deleteTask = function(taskId) {
+            if (confirm('Удалить задачу? Это действие нельзя отменить.')) {
+                let allTasks = JSON.parse(localStorage.getItem('individual_tasks') || '[]');
+                allTasks = allTasks.filter(t => t.id !== taskId);
+                localStorage.setItem('individual_tasks', JSON.stringify(allTasks));
+                
+                // Обновляем прогресс проекта
+                updateProjectProgress(projectId);
+                
+                // Перерисовываем страницу
+                renderProject();
             }
             
             // Получаем данные проекта
@@ -232,50 +269,57 @@
                                         <div class="task-info">
                                             <div class="task-title">${escapeHtml(task.title)}</div>
                                             ${task.description ? `<div class="task-description">${escapeHtml(task.description)}</div>` : ''}
-                                            ${task.completed_at ? `<div class="task-date">✅ Выполнено: ${new Date(task.completed_at).toLocaleString()}</div>` : ''}
+                                            ${hasFile ? 
+                                                `<div class="task-attachment-info">
+                                                    <span class="attachment-icon">📎</span> Файл: ${escapeHtml(attachment.fileName)} (загружен ${new Date(attachment.uploadedAt).toLocaleDateString()})
+                                                </div>` : 
+                                                '<div class="task-attachment-info"><span class="attachment-icon">📭</span> Файл не прикреплен</div>'
+                                            }
+                                            ${task.completed_at ? 
+                                                `<div class="task-description" style="color:#28a745;">✅ Выполнено: ${new Date(task.completed_at).toLocaleString()}</div>` : 
+                                                ''
+                                            }
                                         </div>
                                         <div class="task-actions">
-                                            <button onclick="toggleTask(${task.id})" class="btn-small">
+                                            <button onclick="toggleTaskStatus(${task.id})" class="btn-small" style="background: ${task.is_completed ? '#6c757d' : '#28a745'}; color: white;">
                                                 ${task.is_completed ? '🔄 Отменить' : '✅ Выполнить'}
                                             </button>
-                                            <button onclick="deleteTask(${task.id})" class="btn-small btn-danger">🗑️</button>
+                                            <button onclick="deleteTask(${task.id})" class="btn-small btn-danger">🗑️ Удалить</button>
                                         </div>
                                     </div>
-                                `).join('')
-                            }
-                        </div>
-                        
-                        <div class="add-task-form">
-                            <h4>➕ Добавить новую задачу</h4>
-                            <form id="addTaskForm">
-                                <div class="form-group">
-                                    <input type="text" id="task_title" placeholder="Название задачи" required style="width: 100%; margin-bottom: 10px;">
-                                </div>
-                                <div class="form-group">
-                                    <textarea id="task_description" rows="2" placeholder="Описание (необязательно)" style="width: 100%; margin-bottom: 10px;"></textarea>
-                                </div>
-                                <button type="submit" class="btn">➕ Добавить задачу</button>
-                            </form>
+                                `;
+                            }).join('')
+                        }
+                    </div>
+                    
+                    <div class="add-task-form">
+                        <h4>➕ Добавить новую задачу</h4>
+                        <div>
+                            <div class="form-group">
+                                <input type="text" id="task_title" placeholder="Название задачи" required style="width: 100%; margin-bottom: 10px;">
+                            </div>
+                            <div class="form-group">
+                                <textarea id="task_description" rows="2" placeholder="Описание (необязательно)" style="width: 100%; margin-bottom: 10px;"></textarea>
+                            </div>
+                            <button onclick="addNewTask()" class="btn">➕ Добавить задачу</button>
                         </div>
                     </div>
-                `;
-                
-                document.getElementById('project-content').innerHTML = html;
-                
-                // Обработчик редактирования проекта
-                document.getElementById('editProjectForm').addEventListener('submit', function(e) {
+                </div>
+            `;
+            
+            document.getElementById('project-content').innerHTML = html;
+            
+            // Обработчик редактирования проекта
+            const editForm = document.getElementById('editProjectForm');
+            if (editForm) {
+                editForm.addEventListener('submit', function(e) {
                     e.preventDefault();
                     
                     const student_id = parseInt(document.getElementById('student_id').value);
-                    const title = document.getElementById('title').value.trim();
-                    const description = document.getElementById('description').value.trim();
+                    const title = document.getElementById('title').value;
+                    const description = document.getElementById('description').value;
                     const deadline = document.getElementById('deadline').value;
                     const status = document.getElementById('status').value;
-                    
-                    if (!title) {
-                        showError('Введите название проекта');
-                        return;
-                    }
                     
                     // Обновляем проект
                     const allProjects = getAllProjects();
@@ -284,117 +328,30 @@
                     if (projectIndex !== -1) {
                         allProjects[projectIndex] = {
                             ...allProjects[projectIndex],
-                            student_id,
-                            title,
-                            description,
+                            student_id: student_id,
+                            title: title,
+                            description: description,
                             deadline: deadline || null,
-                            status
+                            status: status
                         };
                         
                         localStorage.setItem('individual_projects', JSON.stringify(allProjects));
                         project = allProjects[projectIndex];
-                        showSuccess('Проект обновлен!');
                         
-                        // Обновляем отображение прогресса
-                        const progressBar = document.querySelector('.progress-bar');
-                        if (progressBar) {
-                            progressBar.style.width = project.progress + '%';
-                            progressBar.textContent = project.progress + '%';
-                        }
+                        const successDiv = document.getElementById('success-message');
+                        successDiv.style.display = 'block';
+                        successDiv.textContent = '✅ Проект обновлен!';
+                        
+                        setTimeout(() => {
+                            successDiv.style.display = 'none';
+                        }, 2000);
                     }
                 });
-                
-                // Обработчик добавления задачи
-                document.getElementById('addTaskForm').addEventListener('submit', function(e) {
-                    e.preventDefault();
-                    
-                    const taskTitle = document.getElementById('task_title').value.trim();
-                    const taskDesc = document.getElementById('task_description').value.trim();
-                    
-                    if (!taskTitle) {
-                        showError('Введите название задачи');
-                        return;
-                    }
-                    
-                    const allTasks = JSON.parse(localStorage.getItem('individual_tasks') || '[]');
-                    const nextTaskId = parseInt(localStorage.getItem('nextTaskId') || '1');
-                    
-                    allTasks.push({
-                        id: nextTaskId,
-                        project_id: projectId,
-                        title: taskTitle,
-                        description: taskDesc,
-                        is_completed: false,
-                        completed_at: null
-                    });
-                    
-                    localStorage.setItem('individual_tasks', JSON.stringify(allTasks));
-                    localStorage.setItem('nextTaskId', (nextTaskId + 1).toString());
-                    
-                    tasks = getProjectTasks(projectId);
-                    updateProjectProgress(projectId);
-                    
-                    showSuccess('Задача добавлена!');
-                    renderProject();
-                });
             }
-            
-            // Функции для работы с задачами (глобальные для доступа из onclick)
-            window.toggleTask = function(taskId) {
-                const allTasks = JSON.parse(localStorage.getItem('individual_tasks') || '[]');
-                const taskIndex = allTasks.findIndex(t => t.id === taskId);
-                
-                if (taskIndex !== -1) {
-                    allTasks[taskIndex].is_completed = !allTasks[taskIndex].is_completed;
-                    allTasks[taskIndex].completed_at = allTasks[taskIndex].is_completed ? new Date().toISOString() : null;
-                    localStorage.setItem('individual_tasks', JSON.stringify(allTasks));
-                    
-                    tasks = getProjectTasks(projectId);
-                    updateProjectProgress(projectId);
-                    
-                    // Обновляем прогресс в проекте
-                    const allProjects = getAllProjects();
-                    const projectIndex = allProjects.findIndex(p => p.id === projectId);
-                    if (projectIndex !== -1) {
-                        const progress = updateProjectProgress(projectId);
-                        allProjects[projectIndex].progress = progress;
-                        if (progress === 100) {
-                            allProjects[projectIndex].status = 'completed';
-                        } else if (progress > 0) {
-                            allProjects[projectIndex].status = 'in_progress';
-                        }
-                        localStorage.setItem('individual_projects', JSON.stringify(allProjects));
-                        project = allProjects[projectIndex];
-                    }
-                    
-                    renderProject();
-                    showSuccess('Статус задачи обновлен');
-                }
-            };
-            
-            window.deleteTask = function(taskId) {
-                if (confirm('Удалить задачу?')) {
-                    let allTasks = JSON.parse(localStorage.getItem('individual_tasks') || '[]');
-                    allTasks = allTasks.filter(t => t.id !== taskId);
-                    localStorage.setItem('individual_tasks', JSON.stringify(allTasks));
-                    
-                    tasks = getProjectTasks(projectId);
-                    updateProjectProgress(projectId);
-                    
-                    renderProject();
-                    showSuccess('Задача удалена');
-                }
-            };
-            
-            // Загружаем страницу
-            if (project) {
-                renderProject();
-            }
-            
-        } else {
-            // Если не преподаватель, показываем сообщение
-            document.body.innerHTML = '<div style="text-align: center; padding: 50px;"><h1>⛔ Доступ запрещен</h1><p>Только для преподавателей</p><a href="../index.html">Вернуться на главную</a></div>';
         }
+        
+        // Запускаем рендер
+        renderProject();
     </script>
 </body>
 </html>

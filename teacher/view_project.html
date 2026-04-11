@@ -8,21 +8,12 @@
     <script src="../js/data.js"></script>
     <script src="../js/app.js"></script>
     <style>
-        .project-info-card {
-            background: #e7f3ff;
-            padding: 20px;
-            border-radius: 12px;
-            margin-bottom: 25px;
-        }
         .task-item {
             background: #f8f9fa;
             border: 1px solid #e2e8f0;
             border-radius: 10px;
             padding: 15px;
-            margin-bottom: 12px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
+            margin-bottom: 15px;
         }
         .task-item.completed {
             background: #d4edda;
@@ -43,32 +34,72 @@
         .task-description {
             color: #6c757d;
             font-size: 0.9em;
+            margin-bottom: 8px;
         }
-        .task-date {
-            font-size: 0.8em;
-            color: #28a745;
-            margin-top: 5px;
+        .task-attachment {
+            background: #e9ecef;
+            padding: 8px 12px;
+            border-radius: 5px;
+            margin-top: 8px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 0.85em;
+            flex-wrap: wrap;
         }
-        .progress-large {
-            height: 30px;
-            margin: 20px 0;
+        .task-attachment a {
+            color: #667eea;
+            text-decoration: none;
+            word-break: break-all;
         }
-        .progress-large .progress-bar {
-            line-height: 30px;
+        .task-attachment a:hover {
+            text-decoration: underline;
+        }
+        .download-btn {
+            background: #28a745;
             color: white;
-            text-align: center;
-            font-weight: bold;
+            border: none;
+            padding: 5px 12px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 0.8em;
+        }
+        .download-btn:hover {
+            background: #218838;
+        }
+        .no-file {
+            color: #6c757d;
+            font-style: italic;
+        }
+        .project-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 25px;
+            border-radius: 12px;
+            margin-bottom: 25px;
+        }
+        .student-info {
+            background: #e7f3ff;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
         }
         .back-link {
             display: inline-block;
             margin-bottom: 20px;
         }
-        .student-info {
-            background: #fff3cd;
-            padding: 10px 15px;
-            border-radius: 8px;
-            margin-bottom: 20px;
-            border-left: 4px solid #ffc107;
+        .attachment-icon {
+            font-size: 1.1em;
+        }
+        .file-info {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .upload-date {
+            font-size: 0.75em;
+            color: #6c757d;
         }
     </style>
 </head>
@@ -82,125 +113,189 @@
                 <a href="group_project.html">👥 Общий проект</a>
             </div>
             <div class="user-info">
-                👨‍🏫 <span class="user-name"></span>
+                👨‍🏫 <span class="user-name" style="color: #3498db;"></span>
                 <a href="../logout.html" class="logout-btn">🚪 Выйти</a>
             </div>
         </div>
-        
-        <header>
-            <h1 id="project-title">📚 Загрузка...</h1>
-            <a href="projects.html" class="btn btn-secondary">← Назад к проектам</a>
-        </header>
-        
-        <main id="project-content"></main>
+
+        <a href="projects.html" class="back-link btn btn-secondary">← Назад к списку проектов</a>
+
+        <div id="project-content"></div>
     </div>
-    
+
     <script>
-        // Проверка авторизации преподавателя
         if (requireTeacher()) {
-            
-            function escapeHtml(text) {
-                if (!text) return '';
-                const div = document.createElement('div');
-                div.textContent = text;
-                return div.innerHTML;
+
+        function escapeHtml(text) {
+            if (!text) return '';
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // Получаем ID проекта из URL
+        const urlParams = new URLSearchParams(window.location.search);
+        const projectId = parseInt(urlParams.get('id'));
+
+        if (!projectId) {
+            window.location.href = 'projects.html';
+        }
+
+        // Получаем данные проекта
+        const projects = getAllProjects();
+        const project = projects.find(p => p.id === projectId);
+
+        if (!project) {
+            window.location.href = 'projects.html';
+        }
+
+        // Получаем студента
+        const students = getAllStudents();
+        const student = students.find(s => s.id === project.student_id);
+
+        // Получаем задачи проекта
+        let tasks = getProjectTasks(projectId);
+
+        // Функция для получения вложения
+        function getTaskAttachment(taskId) {
+            const attachments = JSON.parse(localStorage.getItem('task_attachments') || '{}');
+            return attachments[taskId];
+        }
+
+        // Функция для скачивания файла
+        window.downloadFile = function(taskId, fileName, fileData) {
+            const link = document.createElement('a');
+            link.href = fileData;
+            link.download = fileName;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        };
+
+        // Функция для открытия файла в новой вкладке
+        window.viewFile = function(taskId, fileName, fileData) {
+            window.open(fileData, '_blank');
+        };
+
+        function getStatusBadge(status) {
+            switch(status) {
+                case 'not_started': return '<span class="status-badge status-not-started">⭕ Не начат</span>';
+                case 'in_progress': return '<span class="status-badge status-in-progress">🔄 В процессе</span>';
+                case 'completed': return '<span class="status-badge status-completed">✅ Завершен</span>';
+                default: return '';
             }
-            
-            function getStatusText(status) {
-                switch(status) {
-                    case 'not_started': return '⭕ Не начат';
-                    case 'in_progress': return '🔄 В процессе';
-                    case 'completed': return '✅ Завершен';
-                    default: return '⭕ Не начат';
-                }
-            }
-            
-            function getStudentNameById(studentId) {
-                const students = getAllStudents();
-                const student = students.find(s => s.id === studentId);
-                return student ? student.full_name : 'Неизвестно';
-            }
-            
-            // Получаем ID проекта из URL
-            const urlParams = new URLSearchParams(window.location.search);
-            const projectId = parseInt(urlParams.get('id'));
-            
-            if (!projectId) {
-                window.location.href = 'projects.html';
-            }
-            
-            // Получаем данные проекта
-            const projects = getAllProjects();
-            const project = projects.find(p => p.id === projectId);
-            
-            if (!project) {
-                document.getElementById('project-content').innerHTML = '<div class="error-message">❌ Проект не найден</div>';
+        }
+
+        function renderProject() {
+            const progress = project.progress || 0;
+            const isCompleted = progress === 100;
+
+            // Статистика по задачам
+            const totalTasks = tasks.length;
+            const completedTasks = tasks.filter(t => t.is_completed).length;
+            const tasksWithFiles = tasks.filter(t => getTaskAttachment(t.id)).length;
+
+            let tasksHtml = '';
+            if (tasks.length === 0) {
+                tasksHtml = '<div class="student-info"><p>📭 В этом проекте пока нет задач.</p></div>';
             } else {
-                // Получаем задачи проекта
-                let tasks = getProjectTasks(projectId);
-                const studentName = getStudentNameById(project.student_id);
-                
-                document.getElementById('project-title').textContent = `📚 ${escapeHtml(project.title)}`;
-                
-                const html = `
-                    <div class="student-info">
-                        <strong>👨‍🎓 Студент:</strong> ${escapeHtml(studentName)}
-                    </div>
-                    
-                    <div class="project-info-card">
-                        <h3>📋 Информация о проекте</h3>
-                        <p><strong>Описание:</strong> ${escapeHtml(project.description || 'Описание отсутствует')}</p>
-                        ${project.deadline ? `<p><strong>📅 Дедлайн:</strong> ${new Date(project.deadline).toLocaleDateString()}</p>` : ''}
-                        <p><strong>📊 Статус:</strong> ${getStatusText(project.status)}</p>
-                        <p><strong>📅 Создан:</strong> ${new Date(project.created_at).toLocaleDateString()}</p>
-                    </div>
-                    
-                    <div class="dashboard-section">
-                        <h3>📊 Прогресс выполнения</h3>
-                        <div class="progress-container progress-large">
-                            <div class="progress-bar" style="width: ${project.progress || 0}%">
-                                ${project.progress || 0}%
+                tasksHtml = '<div class="task-list">';
+                tasks.forEach(task => {
+                    const attachment = getTaskAttachment(task.id);
+                    const hasFile = !!attachment;
+                    const isTaskCompleted = task.is_completed;
+
+                    tasksHtml += `
+                        <div class="task-item ${isTaskCompleted ? 'completed' : ''}">
+                            <div class="task-info">
+                                <div class="task-title">
+                                    ${escapeHtml(task.title)}
+                                    ${isTaskCompleted ? ' ✅' : ''}
+                                </div>
+                                ${task.description ? `<div class="task-description">${escapeHtml(task.description)}</div>` : ''}
+                                <div class="task-attachment">
+                                    <span class="attachment-icon">📎</span>
+                                    <strong>Прикрепленный файл:</strong>
+                                    ${hasFile ? 
+                                        `<div class="file-info">
+                                            <span>📄 ${escapeHtml(attachment.fileName)}</span>
+                                            <button onclick="downloadFile(${task.id}, '${escapeHtml(attachment.fileName)}', '${attachment.fileData}')" class="download-btn">💾 Скачать</button>
+                                            <button onclick="viewFile(${task.id}, '${escapeHtml(attachment.fileName)}', '${attachment.fileData}')" class="download-btn" style="background:#17a2b8;">👁️ Просмотреть</button>
+                                            <span class="upload-date">📅 Загружен: ${new Date(attachment.uploadedAt).toLocaleString()}</span>
+                                        </div>` : 
+                                        '<span class="no-file">📭 Файл не прикреплен</span>'
+                                    }
+                                </div>
+                                ${task.completed_at ? 
+                                    `<div class="task-date" style="font-size:0.8em; color:#28a745; margin-top:8px;">
+                                        ✅ Выполнено: ${new Date(task.completed_at).toLocaleString()}
+                                    </div>` : ''
+                                }
                             </div>
                         </div>
-                    </div>
-                    
-                    <div class="dashboard-section">
-                        <h3>✅ Задачи проекта</h3>
-                        ${tasks.length === 0 ? 
-                            '<p>📭 Нет задач</p>' : 
-                            '<div class="task-list">' + tasks.map(task => `
-                                <div class="task-item ${task.is_completed ? 'completed' : ''}">
-                                    <div class="task-info">
-                                        <div class="task-title">${escapeHtml(task.title)}</div>
-                                        ${task.description ? `<div class="task-description">${escapeHtml(task.description)}</div>` : ''}
-                                        ${task.completed_at ? `<div class="task-date">✅ Выполнено: ${new Date(task.completed_at).toLocaleString()}</div>` : ''}
-                                    </div>
-                                    <div class="task-status">
-                                        ${task.is_completed ? '✅ Выполнено' : '⏳ Ожидает'}
-                                    </div>
-                                </div>
-                            `).join('') + '</div>'
-                        }
-                    </div>
-                    
-                    ${project.progress === 100 ? `
-                        <div class="success-message" style="text-align: center; padding: 20px;">
-                            🎉 Проект успешно завершен! 🎉
-                        </div>
-                    ` : ''}
-                    
-                    <div style="margin-top: 20px; display: flex; gap: 15px; justify-content: center;">
-                        <a href="edit_project.html?id=${project.id}" class="btn">✏️ Редактировать проект</a>
-                        <a href="projects.html" class="btn btn-secondary">← Вернуться к списку</a>
-                    </div>
-                `;
-                
-                document.getElementById('project-content').innerHTML = html;
+                    `;
+                });
+                tasksHtml += '</div>';
             }
-            
-        } else {
-            document.body.innerHTML = '<div style="text-align: center; padding: 50px;"><h1>⛔ Доступ запрещен</h1><p>Только для преподавателей</p><a href="../index.html">Вернуться на главную</a></div>';
+
+            const html = `
+                <div class="project-header">
+                    <h1>📚 ${escapeHtml(project.title)}</h1>
+                    <p>${escapeHtml(project.description || 'Описание отсутствует')}</p>
+                    <div style="margin-top: 15px; display: flex; gap: 15px; flex-wrap: wrap;">
+                        ${getStatusBadge(project.status)}
+                        ${project.deadline ? `<span class="status-badge" style="background: rgba(255,255,255,0.2);">📅 Дедлайн: ${new Date(project.deadline).toLocaleDateString()}</span>` : ''}
+                        <span class="status-badge" style="background: rgba(255,255,255,0.2);">📅 Создан: ${new Date(project.created_at).toLocaleDateString()}</span>
+                    </div>
+                </div>
+
+                <div class="student-info">
+                    <h3>👨‍🎓 Информация о студенте</h3>
+                    <p><strong>ФИО:</strong> ${student ? escapeHtml(student.full_name) : 'Неизвестно'}</p>
+                    <p><strong>Email:</strong> ${student ? escapeHtml(student.email) : 'Неизвестно'}</p>
+                    <p><strong>Username:</strong> ${student ? escapeHtml(student.username) : 'Неизвестно'}</p>
+                </div>
+
+                <div class="dashboard-section">
+                    <h3>📊 Прогресс выполнения проекта</h3>
+                    <div class="progress-container" style="height: 25px; margin: 15px 0;">
+                        <div class="progress-bar" style="width: ${progress}%; line-height: 25px; text-align: center; color: white;">
+                            ${progress}%
+                        </div>
+                    </div>
+                    <div style="display: flex; gap: 20px; flex-wrap: wrap; margin-top: 15px;">
+                        <div class="stat-card" style="padding: 10px; min-width: 100px;">
+                            <div class="stat-value" style="font-size: 1.5em;">${totalTasks}</div>
+                            <div class="stat-label">Всего задач</div>
+                        </div>
+                        <div class="stat-card" style="padding: 10px; min-width: 100px;">
+                            <div class="stat-value" style="font-size: 1.5em;">${completedTasks}</div>
+                            <div class="stat-label">Выполнено</div>
+                        </div>
+                        <div class="stat-card" style="padding: 10px; min-width: 100px;">
+                            <div class="stat-value" style="font-size: 1.5em;">${tasksWithFiles}</div>
+                            <div class="stat-label">Файлов прикреплено</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="dashboard-section">
+                    <h3>✅ Задачи проекта</h3>
+                    ${tasksHtml}
+                </div>
+
+                ${isCompleted ? `
+                    <div class="success-message" style="text-align: center; padding: 20px; margin-top: 20px;">
+                        🎉 Проект успешно завершен! Все задачи выполнены. 🎉
+                    </div>
+                ` : ''}
+            `;
+
+            document.getElementById('project-content').innerHTML = html;
         }
+
+        renderProject();
+    };
     </script>
 </body>
 </html>

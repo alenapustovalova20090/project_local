@@ -7,25 +7,6 @@
     <link rel="stylesheet" href="../css/style.css">
     <script src="../js/data.js"></script>
     <script src="../js/app.js"></script>
-    <style>
-        .debug-info {
-            background: #f0f0f0;
-            padding: 10px;
-            margin: 10px 0;
-            border-radius: 5px;
-            font-size: 12px;
-            display: none;
-        }
-        .error-box {
-            background: #ffebee;
-            color: #c62828;
-            padding: 15px;
-            border-radius: 8px;
-            margin: 10px 0;
-            border-left: 4px solid #c62828;
-            display: none;
-        }
-    </style>
 </head>
 <body>
     <div class="container">
@@ -37,7 +18,7 @@
                 <a href="group_project.html">👥 Общий проект</a>
             </div>
             <div class="user-info">
-                👨‍🏫 <span class="user-name"></span>
+                👨‍🏫 <span class="user-name" style="color: #3498db"></span>
                 <a href="../logout.html" class="logout-btn">🚪 Выйти</a>
             </div>
         </div>
@@ -48,9 +29,6 @@
         </header>
         
         <main>
-            <div id="errorBox" class="error-box"></div>
-            <div id="debugInfo" class="debug-info"></div>
-            
             <div id="stats-grid" class="stats-grid"></div>
             
             <div class="search-section">
@@ -72,214 +50,144 @@
     </div>
     
     <script>
-        // Проверка авторизации преподавателя
-        if (requireTeacher()) {
-            
-            function escapeHtml(text) {
-                if (!text) return '';
-                const div = document.createElement('div');
-                div.textContent = text;
-                return div.innerHTML;
-            }
-            
-            function getStatusBadge(status) {
-                switch(status) {
-                    case 'not_started': return '<span class="status-badge status-not-started">⭕ Не начат</span>';
-                    case 'in_progress': return '<span class="status-badge status-in-progress">🔄 В процессе</span>';
-                    case 'completed': return '<span class="status-badge status-completed">✅ Завершен</span>';
-                    default: return '<span class="status-badge">❓ Неизвестно</span>';
-                }
-            }
-            
-            function getStudentName(studentId) {
-                try {
-                    const students = getAllStudents();
-                    const student = students.find(s => s.id === studentId);
-                    return student ? student.full_name : 'Неизвестно (ID: ' + studentId + ')';
-                } catch(e) {
-                    console.error('Ошибка получения имени студента:', e);
-                    return 'Ошибка';
-                }
-            }
-            
-            function getAllProjectsLocal() {
-                try {
-                    const projectsRaw = localStorage.getItem('individual_projects');
-                    if (!projectsRaw) return [];
-                    return JSON.parse(projectsRaw);
-                } catch(e) {
-                    console.error('Ошибка получения проектов:', e);
-                    return [];
-                }
-            }
-            
-            function getAllStudentsLocal() {
-                try {
-                    const usersRaw = localStorage.getItem('users');
-                    if (!usersRaw) return [];
-                    const users = JSON.parse(usersRaw);
-                    return users.filter(u => u.role === 'student');
-                } catch(e) {
-                    console.error('Ошибка получения студентов:', e);
-                    return [];
-                }
-            }
-            
-            function renderStats(projects) {
-                const total = projects.length;
-                const completed = projects.filter(p => p.status === 'completed').length;
-                const inProgress = projects.filter(p => p.status === 'in_progress').length;
-                const notStarted = projects.filter(p => p.status === 'not_started').length;
-                const avgProgress = total > 0 ? Math.round(projects.reduce((sum, p) => sum + (p.progress || 0), 0) / total) : 0;
-                
-                document.getElementById('stats-grid').innerHTML = `
-                    <div class="stat-card">
-                        <div class="stat-value">${total}</div>
-                        <div class="stat-label">Всего проектов</div>
-                    </div>
-                    <div class="stat-card">
-                        <div class="stat-value">${inProgress}</div>
-                        <div class="stat-label">🔄 В процессе</div>
-                    </div>
-                    <div class="stat-card">
-                        <div class="stat-value">${completed}</div>
-                        <div class="stat-label">✅ Завершено</div>
-                    </div>
-                    <div class="stat-card">
-                        <div class="stat-value">${notStarted}</div>
-                        <div class="stat-label">⭕ Не начато</div>
-                    </div>
-                    <div class="stat-card">
-                        <div class="stat-value">${avgProgress}%</div>
-                        <div class="stat-label">📊 Средний прогресс</div>
-                    </div>
-                `;
-            }
-            
-            function renderProjects(projectsToShow) {
-                const projectsListDiv = document.getElementById('projectsList');
-                
-                if (!projectsToShow || projectsToShow.length === 0) {
-                    projectsListDiv.innerHTML = '<p style="text-align: center; padding: 40px; color: #666;">📭 Проекты не найдены</p>';
-                    return;
-                }
-                
-                let tableHtml = `
-                    <table class="table">
-                        <thead>
-                            <tr>
-                                <th>ID</th>
-                                <th>Студент</th>
-                                <th>Название проекта</th>
-                                <th>Прогресс</th>
-                                <th>Статус</th>
-                                <th>Дедлайн</th>
-                                <th>Действия</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                `;
-                
-                for (const project of projectsToShow) {
-                    tableHtml += `
-                        <tr>
-                            <td>${project.id}</td>
-                            <td><strong>${escapeHtml(getStudentName(project.student_id))}</strong></td>
-                            <td>${escapeHtml(project.title)}</td>
-                            <td style="min-width: 150px;">
-                                <div class="progress-container">
-                                    <div class="progress-bar" style="width: ${project.progress || 0}%"></div>
-                                </div>
-                                <div class="progress-text">${project.progress || 0}%</div>
-                            </td>
-                            <td>${getStatusBadge(project.status)}</td>
-                            <td>${project.deadline ? new Date(project.deadline).toLocaleDateString() : 'Не указан'}</td>
-                            <td>
-                                <a href="edit_project.html?id=${project.id}" class="btn-small">✏️</a>
-                                <a href="view_project.html?id=${project.id}" class="btn-small">👁️</a>
-                            </td>
-                        </tr>
-                    `;
-                }
-                
-                tableHtml += `
-                        </tbody>
-                    </table>
-                `;
-                
-                projectsListDiv.innerHTML = tableHtml;
-            }
-            
-            function filterProjects() {
-                const searchTerm = document.getElementById('searchInput').value.toLowerCase();
-                const statusFilter = document.getElementById('statusFilter').value;
-                
-                let filtered = window.allProjects;
-                
-                if (searchTerm) {
-                    filtered = filtered.filter(project => {
-                        const studentName = getStudentName(project.student_id).toLowerCase();
-                        return project.title.toLowerCase().includes(searchTerm) || studentName.includes(searchTerm);
-                    });
-                }
-                
-                if (statusFilter !== 'all') {
-                    filtered = filtered.filter(project => project.status === statusFilter);
-                }
-                
-                renderProjects(filtered);
-            }
-            
-            function resetSearch() {
-                document.getElementById('searchInput').value = '';
-                document.getElementById('statusFilter').value = 'all';
-                renderProjects(window.allProjects);
-            }
-            
-            function loadAndDisplayProjects() {
-                try {
-                    
-                    // Получаем проекты
-                    window.allProjects = getAllProjectsLocal();
-                    
-                    
-                    // Отображаем статистику и список
-                    renderStats(window.allProjects);
-                    renderProjects(window.allProjects);
-                    
-                } catch(e) {
-                    const errorBox = document.getElementById('errorBox');
-                    errorBox.style.display = 'block';
-                    errorBox.innerHTML = '<strong>❌ Ошибка загрузки:</strong> ' + escapeHtml(e.message);
-                }
-            }
-            
-            // Инициализация после загрузки DOM
-            document.addEventListener('DOMContentLoaded', function() {
-                loadAndDisplayProjects();
-                
-                // Назначаем обработчики
-                const searchBtn = document.getElementById('searchBtn');
-                const resetBtn = document.getElementById('resetBtn');
-                const searchInput = document.getElementById('searchInput');
-                const statusFilter = document.getElementById('statusFilter');
-                
-                if (searchBtn) searchBtn.onclick = filterProjects;
-                if (resetBtn) resetBtn.onclick = resetSearch;
-                if (searchInput) {
-                    searchInput.onkeypress = function(e) {
-                        if (e.key === 'Enter') filterProjects();
-                    };
-                }
-                if (statusFilter) {
-                    statusFilter.onchange = filterProjects;
-                }
-            });
-            
-        } else {
-            // Если не преподаватель, показываем сообщение
-            document.body.innerHTML = '<div style="text-align: center; padding: 50px;"><h1>⛔ Доступ запрещен</h1><p>Только для преподавателей</p><a href="../index.html">Вернуться на главную</a></div>';
+        if (requireTeacher()) {        
+        function escapeHtml(text) {
+            if (!text) return '';
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
         }
+        
+        function getStatusBadge(status) {
+            switch(status) {
+                case 'not_started': return '<span class="status-badge status-not-started">⭕ Не начат</span>';
+                case 'in_progress': return '<span class="status-badge status-in-progress">🔄 В процессе</span>';
+                case 'completed': return '<span class="status-badge status-completed">✅ Завершен</span>';
+                default: return '';
+            }
+        }
+        
+        function getStudentName(studentId) {
+            const students = getAllStudents();
+            const student = students.find(s => s.id === studentId);
+            return student ? student.full_name : 'Неизвестно';
+        }
+        
+        let allProjects = getAllProjects();
+        
+        function renderStats() {
+            const total = allProjects.length;
+            const completed = allProjects.filter(p => p.status === 'completed').length;
+            const inProgress = allProjects.filter(p => p.status === 'in_progress').length;
+            const notStarted = allProjects.filter(p => p.status === 'not_started').length;
+            const avgProgress = total > 0 ? Math.round(allProjects.reduce((sum, p) => sum + p.progress, 0) / total) : 0;
+            
+            document.getElementById('stats-grid').innerHTML = `
+                <div class="stat-card">
+                    <div class="stat-value">${total}</div>
+                    <div class="stat-label">Всего проектов</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">${inProgress}</div>
+                    <div class="stat-label">В процессе</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">${completed}</div>
+                    <div class="stat-label">Завершено</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">${notStarted}</div>
+                    <div class="stat-label">Не начато</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">${avgProgress}%</div>
+                    <div class="stat-label">Средний прогресс</div>
+                </div>
+            `;
+        }
+        
+        function renderProjects(projectsToShow) {
+            if (!projectsToShow || projectsToShow.length === 0) {
+                document.getElementById('projectsList').innerHTML = '<p style="text-align: center; padding: 40px;">📭 Проекты не найдены</p>';
+                return;
+            }
+            
+            const html = `
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Студент</th>
+                            <th>Название проекта</th>
+                            <th>Прогресс</th>
+                            <th>Статус</th>
+                            <th>Дедлайн</th>
+                            <th>Действия</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${projectsToShow.map(project => `
+                            <tr>
+                                <td>${project.id}</td>
+                                <td><strong>${escapeHtml(getStudentName(project.student_id))}</strong></td>
+                                <td>${escapeHtml(project.title)}</td>
+                                <td style="min-width: 150px;">
+                                    <div class="progress-container">
+                                        <div class="progress-bar" style="width: ${project.progress}%"></div>
+                                    </div>
+                                    <div class="progress-text">${project.progress}%</div>
+                                </td>
+                                <td>${getStatusBadge(project.status)}</td>
+                                <td>${project.deadline ? new Date(project.deadline).toLocaleDateString() : 'Не указан'}</td>
+                                <td>
+                                    <a href="edit_project.html?id=${project.id}" class="btn-small">✏️</a>
+                                    <a href="view_project.html?id=${project.id}" class="btn-small" style="background: #17a2b8; color: white;">👁️</a>
+                                    <a href="../student/project_detail.html?id=${project.id}" class="btn-small">👨‍🎓</a>
+                                 </td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+            
+            document.getElementById('projectsList').innerHTML = html;
+        }
+        
+        function filterProjects() {
+            const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+            const statusFilter = document.getElementById('statusFilter').value;
+            
+            let filtered = allProjects;
+            
+            if (searchTerm) {
+                filtered = filtered.filter(project => {
+                    const studentName = getStudentName(project.student_id).toLowerCase();
+                    return project.title.toLowerCase().includes(searchTerm) || studentName.includes(searchTerm);
+                });
+            }
+            
+            if (statusFilter !== 'all') {
+                filtered = filtered.filter(project => project.status === statusFilter);
+            }
+            
+            renderProjects(filtered);
+        }
+        
+        document.getElementById('searchBtn').addEventListener('click', filterProjects);
+        document.getElementById('resetBtn').addEventListener('click', function() {
+            document.getElementById('searchInput').value = '';
+            document.getElementById('statusFilter').value = 'all';
+            renderProjects(allProjects);
+        });
+        
+        document.getElementById('searchInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                filterProjects();
+            }
+        });
+        
+        renderStats();
+        renderProjects(allProjects); }
     </script>
 </body>
 </html>
