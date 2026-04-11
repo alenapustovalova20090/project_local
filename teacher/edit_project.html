@@ -169,103 +169,92 @@
                 alert('Введите название задачи');
                 return;
             }
+            
+            const allTasks = JSON.parse(localStorage.getItem('individual_tasks') || '[]');
+            const nextTaskId = parseInt(localStorage.getItem('nextTaskId') || '1');
+            
+            allTasks.push({
+                id: nextTaskId,
+                project_id: projectId,
+                title: taskTitle.trim(),
+                description: taskDesc.trim(),
+                is_completed: false,
+                completed_at: null
+            });
+            
+            localStorage.setItem('individual_tasks', JSON.stringify(allTasks));
+            localStorage.setItem('nextTaskId', (nextTaskId + 1).toString());
+            
+            // Очищаем форму
+            document.getElementById('task_title').value = '';
+            document.getElementById('task_description').value = '';
+            
+            // Перерисовываем страницу
+            renderProject();
+            
+            const successDiv = document.getElementById('success-message');
+            successDiv.style.display = 'block';
+            successDiv.textContent = '✅ Задача добавлена!';
+            
+            setTimeout(() => {
+                successDiv.style.display = 'none';
+            }, 1500);
         };
         
-        // Функция удаления задачи
-        window.deleteTask = function(taskId) {
-            if (confirm('Удалить задачу? Это действие нельзя отменить.')) {
-                let allTasks = JSON.parse(localStorage.getItem('individual_tasks') || '[]');
-                allTasks = allTasks.filter(t => t.id !== taskId);
-                localStorage.setItem('individual_tasks', JSON.stringify(allTasks));
-                
-                // Обновляем прогресс проекта
-                updateProjectProgress(projectId);
-                
-                // Перерисовываем страницу
-                renderProject();
-            }
+        function renderProject() {
+            // Обновляем список задач перед рендером
+            tasks = getProjectTasks(projectId);
             
-            // Получаем данные проекта
-            let projects = getAllProjects();
-            let project = projects.find(p => p.id === projectId);
-            
-            if (!project) {
-                showError('Проект не найден');
-                setTimeout(() => {
-                    window.location.href = 'projects.html';
-                }, 2000);
-            }
-            
-            // Получаем студентов для выпадающего списка
-            const students = getAllStudents();
-            let tasks = getProjectTasks(projectId);
-            
-            function getStatusText(status) {
-                switch(status) {
-                    case 'not_started': return '⭕ Не начат';
-                    case 'in_progress': return '🔄 В процессе';
-                    case 'completed': return '✅ Завершен';
-                    default: return '⭕ Не начат';
-                }
-            }
-            
-            function renderProject() {
-                const html = `
-                    <form id="editProjectForm" class="auth-form">
-                        <div class="form-group">
-                            <label for="student_id">👨‍🎓 Студент:</label>
-                            <select id="student_id" name="student_id" required>
-                                ${students.map(s => `
-                                    <option value="${s.id}" ${project.student_id === s.id ? 'selected' : ''}>
-                                        ${escapeHtml(s.full_name)}
-                                    </option>
-                                `).join('')}
-                            </select>
-                        </div>
-                        
-                        <div class="form-group">
-                            <label for="title">📚 Название проекта:</label>
-                            <input type="text" id="title" name="title" required value="${escapeHtml(project.title)}">
-                        </div>
-                        
-                        <div class="form-group">
-                            <label for="description">📝 Описание:</label>
-                            <textarea id="description" name="description" rows="4">${escapeHtml(project.description || '')}</textarea>
-                        </div>
-                        
-                        <div class="form-group">
-                            <label for="deadline">📅 Дедлайн:</label>
-                            <input type="date" id="deadline" name="deadline" value="${project.deadline || ''}">
-                        </div>
-                        
-                        <div class="form-group">
-                            <label for="status">📊 Статус:</label>
-                            <select id="status" name="status">
-                                <option value="not_started" ${project.status === 'not_started' ? 'selected' : ''}>⭕ Не начат</option>
-                                <option value="in_progress" ${project.status === 'in_progress' ? 'selected' : ''}>🔄 В процессе</option>
-                                <option value="completed" ${project.status === 'completed' ? 'selected' : ''}>✅ Завершен</option>
-                            </select>
-                        </div>
-                        
-                        <button type="submit" class="btn">💾 Сохранить изменения</button>
-                    </form>
-                    
-                    <div class="dashboard-section" style="margin-top: 30px;">
-                        <h3>📊 Прогресс проекта</h3>
-                        <div class="progress-container progress-large">
-                            <div class="progress-bar" style="width: ${project.progress || 0}%">
-                                ${project.progress || 0}%
-                            </div>
-                        </div>
+            const html = `
+                <form id="editProjectForm" class="auth-form">
+                    <div class="form-group">
+                        <label for="student_id">👨‍🎓 Студент:</label>
+                        <select id="student_id" name="student_id" required>
+                            ${students.map(s => `
+                                <option value="${s.id}" ${project.student_id === s.id ? 'selected' : ''}>
+                                    ${escapeHtml(s.full_name)}
+                                </option>
+                            `).join('')}
+                        </select>
                     </div>
                     
-                    <div class="dashboard-section">
-                        <h3>✅ Задачи проекта</h3>
-                        <div id="tasks-list">
-                            ${tasks.length === 0 ? 
-                                '<p>📭 Нет задач. Добавьте первую задачу.</p>' : 
-                                tasks.map(task => `
-                                    <div class="task-item ${task.is_completed ? 'completed' : ''}">
+                    <div class="form-group">
+                        <label for="title">📚 Название проекта:</label>
+                        <input type="text" id="title" name="title" required value="${escapeHtml(project.title)}">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="description">📝 Описание:</label>
+                        <textarea id="description" name="description" rows="4">${escapeHtml(project.description || '')}</textarea>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="deadline">📅 Дедлайн:</label>
+                        <input type="date" id="deadline" name="deadline" value="${project.deadline || ''}">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="status">📊 Статус:</label>
+                        <select id="status" name="status">
+                            <option value="not_started" ${project.status === 'not_started' ? 'selected' : ''}>⭕ Не начат</option>
+                            <option value="in_progress" ${project.status === 'in_progress' ? 'selected' : ''}>🔄 В процессе</option>
+                            <option value="completed" ${project.status === 'completed' ? 'selected' : ''}>✅ Завершен</option>
+                        </select>
+                    </div>
+                    
+                    <button type="submit" class="btn">💾 Сохранить изменения</button>
+                </form>
+                
+                <div class="dashboard-section" style="margin-top: 30px;">
+                    <h3>✅ Задачи проекта</h3>
+                    <div id="tasks-list">
+                        ${tasks.length === 0 ? 
+                            '<p>📭 Нет задач. Добавьте первую задачу.</p>' :
+                            tasks.map(task => {
+                                const attachment = getTaskAttachment(task.id);
+                                const hasFile = !!attachment;
+                                return `
+                                    <div class="task-item ${task.is_completed ? 'completed' : ''}" data-task-id="${task.id}">
                                         <div class="task-info">
                                             <div class="task-title">${escapeHtml(task.title)}</div>
                                             ${task.description ? `<div class="task-description">${escapeHtml(task.description)}</div>` : ''}

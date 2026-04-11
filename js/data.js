@@ -3,25 +3,87 @@ function initData() {
     // Проверяем, есть ли данные в localStorage
     if (!localStorage.getItem('users')) {
         // Начальные данные
-        const initialUsers = [        ];
+        const initialUsers = [
+            {
+                id: 1,
+                username: 'teacher',
+                email: 'teacher@test.com',
+                password: '123456',
+                full_name: 'Преподаватель Иванов',
+                role: 'teacher',
+                created_at: new Date().toISOString()
+            },
+            {
+                id: 2,
+                username: 'student1',
+                email: 'student1@test.com',
+                password: '123456',
+                full_name: 'Петров Петр',
+                role: 'student',
+                created_at: new Date().toISOString()
+            },
+            {
+                id: 3,
+                username: 'student2',
+                email: 'student2@test.com',
+                password: '123456',
+                full_name: 'Сидоров Сидор',
+                role: 'student',
+                created_at: new Date().toISOString()
+            }
+        ];
         localStorage.setItem('users', JSON.stringify(initialUsers));
         localStorage.setItem('nextUserId', '4');
     }
     
     if (!localStorage.getItem('individual_projects')) {
-        const initialProjects = [];
+        const initialProjects = [
+            {
+                id: 1,
+                student_id: 2,
+                title: 'Разработка веб-приложения',
+                description: 'Создать простое веб-приложение на JavaScript',
+                status: 'in_progress',
+                progress: 60,
+                deadline: '2026-05-15',
+                created_at: new Date().toISOString()
+            },
+            {
+                id: 2,
+                student_id: 3,
+                title: 'База данных для библиотеки',
+                description: 'Спроектировать структуру базы данных',
+                status: 'not_started',
+                progress: 0,
+                deadline: '2026-05-20',
+                created_at: new Date().toISOString()
+            }
+        ];
         localStorage.setItem('individual_projects', JSON.stringify(initialProjects));
         localStorage.setItem('nextProjectId', '3');
     }
     
     if (!localStorage.getItem('individual_tasks')) {
-        const initialTasks = [];
+        const initialTasks = [
+            { id: 1, project_id: 1, title: 'Анализ требований', description: 'Провести анализ', is_completed: true, completed_at: '2026-03-28' },
+            { id: 2, project_id: 1, title: 'Проектирование', description: 'Создать архитектуру', is_completed: true, completed_at: '2026-03-30' },
+            { id: 3, project_id: 1, title: 'Разработка', description: 'Написать код', is_completed: false, completed_at: null },
+            { id: 4, project_id: 2, title: 'Создать ER-диаграмму', description: 'Нарисовать диаграмму', is_completed: false, completed_at: null }
+        ];
         localStorage.setItem('individual_tasks', JSON.stringify(initialTasks));
         localStorage.setItem('nextTaskId', '5');
     }
     
     if (!localStorage.getItem('group_projects')) {
-        const initialGroupProjects = [        ];
+        const initialGroupProjects = [
+            {
+                id: 1,
+                title: 'Общий проект колледжа',
+                description: 'Совместный проект для всех студентов',
+                status: 'in_progress',
+                created_at: new Date().toISOString()
+            }
+        ];
         localStorage.setItem('group_projects', JSON.stringify(initialGroupProjects));
         localStorage.setItem('nextGroupProjectId', '2');
     }
@@ -31,7 +93,9 @@ function initData() {
     }
     
     if (!localStorage.getItem('group_tasks')) {
-        const initialGroupTasks = [    ];
+        const initialGroupTasks = [
+            { id: 1, group_project_id: 1, title: 'Обсудить концепцию', description: 'Провести собрание', is_completed: false, assigned_to: null, completed_at: null }
+        ];
         localStorage.setItem('group_tasks', JSON.stringify(initialGroupTasks));
         localStorage.setItem('nextGroupTaskId', '2');
     }
@@ -198,6 +262,36 @@ function getTeacherStats() {
     const completedProjects = allProjects.filter(p => p.status === 'completed').length;
     const avgProgress = totalProjects > 0 ? Math.round(allProjects.reduce((sum, p) => sum + p.progress, 0) / totalProjects) : 0;
     return { totalStudents, totalProjects, completedProjects, avgProgress };
+}// ========== Функции для работы с вложениями задач ==========
+
+// Получить вложение задачи
+function getTaskAttachment(taskId) {
+    const attachments = JSON.parse(localStorage.getItem('task_attachments') || '{}');
+    return attachments[taskId];
+}
+
+// Сохранить вложение задачи
+function saveTaskAttachment(taskId, fileName, fileData) {
+    const attachments = JSON.parse(localStorage.getItem('task_attachments') || '{}');
+    attachments[taskId] = {
+        fileName: fileName,
+        fileData: fileData,
+        uploadedAt: new Date().toISOString()
+    };
+    localStorage.setItem('task_attachments', JSON.stringify(attachments));
+}
+
+// Удалить вложение задачи
+function deleteTaskAttachment(taskId) {
+    const attachments = JSON.parse(localStorage.getItem('task_attachments') || '{}');
+    delete attachments[taskId];
+    localStorage.setItem('task_attachments', JSON.stringify(attachments));
+}
+
+// Проверить наличие вложения
+function hasTaskAttachment(taskId) {
+    const attachments = JSON.parse(localStorage.getItem('task_attachments') || '{}');
+    return !!attachments[taskId];
 }
 
 // Инициализация при загрузке
